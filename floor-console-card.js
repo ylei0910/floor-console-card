@@ -9,6 +9,20 @@ var FCC_THEMES = {
   "walnut-light": { fonts: FCC_FONT_LINK, vars: { "bg": "#f4f1ec", "surface": "#ffffff", "surface-2": "#f7f4ef", "sheet-end": "#efebe4", "line": "rgba(60,50,30,0.18)", "fg": "#2a241a", "fg-dim": "#7a705f", "accent": "#a8741a", "accent-strong": "#8a5c0e", "on": "#3f8f55", "info": "#4f7191", "alert": "#c4552e", "scrim": "rgba(30,25,15,0.35)", "font-display": '"Fraunces",ui-serif,Georgia,serif', "font-body": '"Manrope",ui-sans-serif,system-ui,sans-serif', "font-mono": '"JetBrains Mono",ui-monospace,monospace', "color-scheme": "light" } },
   auto: { fonts: "", vars: Object.assign({ "bg": "var(--primary-background-color,#111)", "surface": "var(--card-background-color,#1c1c1c)", "surface-2": "var(--secondary-background-color,#222)", "sheet-end": "var(--secondary-background-color,#222)", "line": "var(--divider-color,rgba(128,128,128,0.3))", "fg": "var(--primary-text-color,#eee)", "fg-dim": "var(--secondary-text-color,#999)", "accent": "var(--primary-color,#03a9f4)", "accent-strong": "var(--accent-color,#ff9800)", "on": "var(--success-color,#43a047)", "info": "var(--info-color,#039be5)", "alert": "var(--error-color,#db4437)", "scrim": "rgba(0,0,0,0.5)", "color-scheme": "light dark" }, FCC_SYS_FONTS) }
 };
+// Cards embedded in a sheet (alarmo-card, ...) colour themselves from the HA theme,
+// which can be dark while this card is light (or the reverse): give them our colours.
+const FCC_EMBED_VARS = ".sheet-embed.themed{color-scheme:var(--color-scheme);color:var(--fg);" +
+  "--primary-text-color:var(--fg);--secondary-text-color:var(--fg-dim);" +
+  "--disabled-text-color:color-mix(in srgb,var(--fg-dim) 60%,var(--surface));" +
+  "--disabled-color:color-mix(in srgb,var(--fg) 30%,var(--surface));" +
+  "--card-background-color:var(--surface);--ha-card-background:var(--surface);" +
+  "--primary-background-color:var(--bg);--secondary-background-color:var(--surface-2);--divider-color:var(--line);" +
+  "--ha-color-text-primary:var(--fg);--ha-color-text-secondary:var(--fg-dim);" +
+  "--wa-color-text-normal:var(--fg);--wa-color-text-quiet:var(--fg-dim);--wa-form-control-placeholder-color:var(--fg-dim);" +
+  "--ha-color-form-background:color-mix(in srgb,var(--fg) 7%,var(--surface));" +
+  "--ha-color-form-background-hover:color-mix(in srgb,var(--fg) 11%,var(--surface));" +
+  "--ha-color-border-neutral-quiet:var(--line);--ha-color-border-neutral-loud:var(--fg-dim);}";
+
 
 var FCC_I18N = {
   zh: {
@@ -632,7 +646,10 @@ class FloorConsoleCard extends HTMLElement {
   _theme() {
     var t = FCC_THEMES[this._themeName()] || FCC_THEMES.walnut;
     var vars = Object.assign({}, t.vars, t.vars["color-scheme"] === "dark" ? FCC_FP_DARK : FCC_FP_LIGHT, this._config.theme_vars || {});
-    return { fonts: t.fonts, css: ":root,:host{" + Object.keys(vars).map(function (k) { return "--" + k + ":" + vars[k] + ";"; }).join("") + "}" };
+    var css = ":root,:host{" + Object.keys(vars).map(function (k) { return "--" + k + ":" + vars[k] + ";"; }).join("") + "}";
+    // "auto" already follows HA, and pointing HA's variables back at ours would loop
+    if (t !== FCC_THEMES.auto) css += FCC_EMBED_VARS;
+    return { fonts: t.fonts, css: css };
   }
   _applyTheme() {
     var el = this._root.getElementById("themeStyle");
@@ -1725,7 +1742,7 @@ class FloorConsoleCard extends HTMLElement {
     // the watch / talk switch sits on the bottom edge of the video, so the video
     // card carries it and the rows below keep the room
     var tb = a.talk ? '<div class="talkbar"><button class="talk-opt on" data-mode="watch">' + this._t("watch") + '</button><button class="talk-opt" data-mode="talk">' + this._t("talk") + '</button></div>' : "";
-    if (a.embed) html += '<div class="embedwrap"><div class="sheet-embed" id="sheetEmbed"' + (a.ratio ? ' style="aspect-ratio:' + a.ratio + ';background:#000"' : '') + '></div>' + tb + '</div>';
+    if (a.embed) html += '<div class="embedwrap"><div class="sheet-embed' + (a.embed.streams ? '' : ' themed') + '" id="sheetEmbed"' + (a.ratio ? ' style="aspect-ratio:' + a.ratio + ';background:#000"' : '') + '></div>' + tb + '</div>';
     else html += tb;
     var masterRows = allRows.filter(function (r) { return r.master; });
     var isDev = function (r) { return a.pullout && r.entity && (r.entity.indexOf("fan.") === 0 || r.entity.indexOf("climate.") === 0 || r.entity.indexOf("media_player.") === 0 || r.entity.indexOf("vacuum.") === 0); };
