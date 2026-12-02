@@ -628,10 +628,439 @@ function fccGlowTint(rgb, dark) {
 var FCC_FP_LIGHT = { "fp-ground": "#e2dbd0", "fp-plinth": "#c9c0b2", "fp-wall": "#ffffff", "fp-wall-face": "#d6cdbf", "fp-wall-side": "#bdb2a1", "fp-room": "#e9dfcd", "fp-wet": "#d5dadd", "fp-wood": "#e0caab", "fp-terrace": "#dbcdb9", "fp-court": "#ddd4c2", "fp-grass": "#c4d0ab", "fp-verge": "#d6dbc8", "fp-pave": "#bcb8b1", "fp-cast": "rgba(70,55,35,.28)", "fp-stair": "#d9d6d1", "fp-step": "#4f4a44", "fp-line": "#bfb7ab", "fp-gate": "#2e2b29", "fp-gate-slat": "#55504b", "fp-gate-frame": "#f5f3ef", "fp-cup-top": "#b38d66", "fp-cup-face": "#9b7653", "fp-cup-side": "#7e5e41", "fp-glow": "255,190,100", "fp-fan": "#9b4fc8", "fp-exh": "#1fa5d6", "fp-pres": "#7cc0f0", "fp-ac": "#2e78d2", "fp-media": "#4a4540", "fp-curtain": "#d9a900", "fp-play": "#14a39a" };
 var FCC_FP_DARK = { "fp-ground": "#252220", "fp-plinth": "#151312", "fp-wall": "#6e665d", "fp-wall-face": "#4a443e", "fp-wall-side": "#38332f", "fp-room": "#37322c", "fp-wet": "#303336", "fp-wood": "#413529", "fp-terrace": "#2e2925", "fp-court": "#2b2723", "fp-grass": "#323d2a", "fp-verge": "#2a3224", "fp-pave": "#22201e", "fp-cast": "rgba(0,0,0,.55)", "fp-stair": "#4a4540", "fp-step": "#000000", "fp-line": "#2a2623", "fp-gate": "#1c1a19", "fp-gate-slat": "#4a4541", "fp-gate-frame": "#a6a199", "fp-cup-top": "#6a5240", "fp-cup-face": "#574334", "fp-cup-side": "#45352a", "fp-glow": "255,180,90", "fp-fan": "#c79cec", "fp-exh": "#6fcff0", "fp-pres": "#3f92d6", "fp-ac": "#78b0ef", "fp-media": "#ddd6cb", "fp-curtain": "#f0cc3e", "fp-play": "#3cc9bf" };
 
+/* ---- rain overlay (ported from the rain-demo-v2 prototype) ----
+   fccRainFx(host, canvas, mist) -> { applyWeather, setStyle, resize, pause, resume, styles }
+   Styles: glass | fall | bokeh | puddle | storm. Driven only by applyWeather() (WS90 station states).
+   Wind direction is deliberately unused: the lean is fixed (a phone screen has no compass facing). */
+function fccRainFx(card, cv, mist) {
+const ctx=cv.getContext('2d');
+const rmMq=matchMedia('(prefers-reduced-motion: reduce)');
+let rm=rmMq.matches;
+let W=420,H=760,dpr=1,mode='glass',lv=2,on=false,raf=0,last=0,T=0,th=null,offTimer=0;
+/* ---------- helpers ---------- */
+const R=Math.random,TAU=6.2832;
+const mkC=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w|0);c.height=Math.max(1,h|0);return c};
+const rgb=s=>{s=(s||'').trim();let m=s.match(/rgba?\(([^)]+)\)/);if(m)return m[1].split(',').slice(0,3).map(v=>+v);s=s.replace('#','');if(s.length===3)s=[...s].map(c=>c+c).join('');if(!/^[0-9a-f]{6}$/i.test(s))return null;return [0,2,4].map(i=>parseInt(s.slice(i,i+2),16))};
+const rgba=(c,a)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+const WHITE=[255,255,255],BLACK=[0,0,0];
+const lum=c=>(.2126*c[0]+.7152*c[1]+.0722*c[2])/255;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+// value at the current intensity lv (1 = drizzle, 2 = rain, 3 = heavy), linearly interpolated
+const L3=(a,b,c)=>lv<2?a+(b-a)*(lv-1):b+(c-b)*(lv-2);
+
+/* ---------- weather state: written ONLY by applyWeather() ---------- */
+   // compass bearing the "window" looks toward; card config option later
+const WX={label:'rain',sx:1,slant:.2,gust:.3,drift:0,fog:.6,night:1,speed:1};
+
+/* ---------- theme + sprites (rebuilt only on theme change, never per frame) ---------- */
+function readTheme(){
+  const cs=getComputedStyle(card);
+  const info=rgb(cs.getPropertyValue('--info'))||[140,163,184],accent=rgb(cs.getPropertyValue('--accent'))||[202,161,90],bg=rgb(cs.getPropertyValue('--bg'))||[19,13,7];
+  const dark=lum(bg)<.45;
+  th={info,accent,dark,
+    hi:dark?mix(info,WHITE,.4):mix(info,BLACK,.15),      // streak / ring colour
+    lo:dark?mix(info,BLACK,.65):mix(info,BLACK,.45)};     // shading colour
+  th.drop=buildDrop();th.soft=buildSoft();th.bokeh=buildBokeh();th.tile=null;
+  buildFogTarget();
+}
+// water bead on glass: acts as a tiny lens -> dark rim + dark top, bright caustic at the bottom, specular glint top-left
+function buildDrop(){
+  const S=96,Rr=36,cx=48,cy=44,c=mkC(S,S),g=c.getContext('2d'),I=th?th.info:[140,163,184],dark=th.dark,lo=th.lo;
+  let gr=g.createRadialGradient(cx+Rr*.1,cy+Rr*.22,Rr*.55,cx+Rr*.1,cy+Rr*.22,Rr*1.18);
+  gr.addColorStop(0,`rgba(0,0,0,${dark?.28:.14})`);gr.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gr;g.beginPath();g.arc(cx+Rr*.1,cy+Rr*.22,Rr*1.18,0,TAU);g.fill();
+  g.save();g.beginPath();g.arc(cx,cy,Rr,0,TAU);g.clip();
+  gr=g.createLinearGradient(0,cy-Rr,0,cy+Rr);
+  if(dark){gr.addColorStop(0,rgba(lo,.55));gr.addColorStop(.5,rgba(I,.16));gr.addColorStop(1,rgba(mix(I,WHITE,.5),.42))}
+  else{gr.addColorStop(0,rgba(lo,.42));gr.addColorStop(.5,rgba(I,.10));gr.addColorStop(1,'rgba(255,255,255,.75)')}
+  g.fillStyle=gr;g.fillRect(cx-Rr,cy-Rr,2*Rr,2*Rr);
+  gr=g.createRadialGradient(cx,cy+Rr*.62,0,cx,cy+Rr*.62,Rr*.7);
+  gr.addColorStop(0,`rgba(255,255,255,${dark?.6:.85})`);gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr;g.fillRect(cx-Rr,cy-Rr,2*Rr,2*Rr);
+  gr=g.createRadialGradient(cx,cy,Rr*.66,cx,cy,Rr);
+  gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,rgba(lo,dark?.55:.5));
+  g.fillStyle=gr;g.fillRect(cx-Rr,cy-Rr,2*Rr,2*Rr);
+  g.restore();
+  g.strokeStyle=dark?rgba(mix(I,WHITE,.35),.5):rgba(lo,.55);g.lineWidth=1.6;g.beginPath();g.arc(cx,cy,Rr-.8,0,TAU);g.stroke();
+  g.fillStyle='rgba(255,255,255,.92)';g.beginPath();g.ellipse(cx-Rr*.36,cy-Rr*.42,Rr*.17,Rr*.11,-.6,0,TAU);g.fill();
+  g.fillStyle='rgba(255,255,255,.5)';g.beginPath();g.arc(cx+Rr*.3,cy+Rr*.5,Rr*.07,0,TAU);g.fill();
+  return {c,S,R:Rr,cx,cy};
+}
+// soft white blob (mist / glow)
+function buildSoft(){const S=128,c=mkC(S,S),g=c.getContext('2d'),gr=g.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.5,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,S,S);return c}
+// out-of-focus light disc: flat body, brighter rim, soft edge (one sprite per colour)
+function buildBokeh(){
+  const cols=th.dark?[[255,176,87],[255,196,120],th.accent,mix(th.info,WHITE,.3),[255,120,90],[150,220,170]]:[mix(th.info,WHITE,.55),[255,255,255],mix(th.accent,WHITE,.6)];
+  return cols.map(col=>{const S=128,c=mkC(S,S),g=c.getContext('2d'),gr=g.createRadialGradient(64,64,0,64,64,62);
+    gr.addColorStop(0,rgba(col,.55));gr.addColorStop(.72,rgba(col,.62));gr.addColorStop(.86,rgba(col,.9));gr.addColorStop(.93,rgba(col,.45));gr.addColorStop(1,rgba(col,0));
+    g.fillStyle=gr;g.fillRect(0,0,S,S);return c});
+}
+
+/* ---------- condensation fog (low-res canvases, wiped by running drops, slowly re-fogs) ---------- */
+const FS=4;let fogTgt,maskC,maskX,tmpC,tmpX,fogTick=0;
+function buildFogTarget(){
+  const fw=Math.ceil(W/FS),fh=Math.ceil(H/FS);
+  fogTgt=mkC(fw,fh);const g=fogTgt.getContext('2d');
+  const col=th.dark?mix(th.info,WHITE,.55):mix(th.info,WHITE,.88),[a0,a1,a2]=th.dark?[.05,.15,.2]:[.08,.26,.34];
+  let gr=g.createRadialGradient(fw/2,fh*.42,Math.min(fw,fh)*.25,fw/2,fh*.45,Math.max(fw,fh)*.7);
+  gr.addColorStop(0,rgba(col,a0));gr.addColorStop(1,rgba(col,a1));g.fillStyle=gr;g.fillRect(0,0,fw,fh);
+  gr=g.createLinearGradient(0,fh*.7,0,fh);gr.addColorStop(0,rgba(col,0));gr.addColorStop(1,rgba(col,a2));g.fillStyle=gr;g.fillRect(0,0,fw,fh);
+  if(!maskC||maskC.width!==fw||maskC.height!==fh){maskC=mkC(fw,fh);maskX=maskC.getContext('2d');tmpC=mkC(fw,fh);tmpX=tmpC.getContext('2d')}
+}
+function wipe(x,y,r,a){maskX.globalAlpha=a;maskX.fillStyle='#fff';maskX.beginPath();maskX.arc(x/FS,y/FS,Math.max(.7,r/FS),0,TAU);maskX.fill();maskX.globalAlpha=1}
+function fogStep(dt){fogTick+=dt;if(fogTick>.25){fogTick=0;maskX.globalCompositeOperation='destination-out';maskX.fillStyle=`rgba(0,0,0,${(.012+.02*WX.fog).toFixed(3)})`;maskX.fillRect(0,0,maskC.width,maskC.height);maskX.globalCompositeOperation='source-over'}}
+function fogDraw(a){tmpX.globalCompositeOperation='copy';tmpX.drawImage(fogTgt,0,0);tmpX.globalCompositeOperation='destination-out';tmpX.drawImage(maskC,0,0);
+  ctx.imageSmoothingEnabled=true;ctx.globalAlpha=Math.min(1,a);ctx.drawImage(tmpC,0,0,W,H);if(a>1){ctx.globalAlpha=a-1;ctx.drawImage(tmpC,0,0,W,H)}ctx.globalAlpha=1}
+function fogReset(){maskX.clearRect(0,0,maskC.width,maskC.height)}
+
+/* =====================================================================
+   STYLE 1: Window glass (enhanced)
+   ===================================================================== */
+const G={beads:[],rings:[],streaks:[],acc:0,o:null};
+const GOPT={glass:{rate:[4,10,22],cap:240,fog:true,fogA:1,runR:4.6,pre:[25,60,100]},
+            bokeh:{rate:[2.5,6,13],cap:150,fog:true,fogA:.7,runR:4.6,pre:[15,35,60]}};
+function bead(x,y,r,res){return {x,y,r:res?r:0,tr:r,age:0,life:res?2+R()*5:9+R()*16,fade:1,run:false,res:!!res,hold:0,vx:0,dist:0,nextRes:8,ey:1,trail:null}}
+function glassInit(){
+  G.o=GOPT[mode];G.beads=[];G.rings=[];G.streaks=[];G.acc=0;fogReset();
+  const n=Math.round(L3(...G.o.pre));for(let k=0;k<n;k++){const d=bead(R()*W,R()*H,.9+Math.pow(R(),2.2)*3.6);d.r=d.tr;d.age=R()*9;G.beads.push(d)}
+}
+function startRun(d){d.run=true;d.hold=.15+R()*1.2/Math.max(.5,d.r-3.5);d.trail=[{x:d.x,y:d.y}];d.dist=0;d.nextRes=6+R()*10}
+function endRun(d){d.run=false;if(d.trail&&d.trail.length>2&&G.streaks.length<26)G.streaks.push({pts:d.trail,w:Math.max(1.2,d.r*.55),f:1});d.trail=null;d.ey=1}
+function land(){
+  const r=.8+Math.pow(R(),2.2)*5.4,x=R()*W,y=R()*H;
+  G.rings.length<40&&G.rings.push({x,y,age:0,s:r});
+  if(G.o.fog)wipe(x,y,r,.3);
+  for(const q of G.beads){if(q.run)continue;const dx=q.x-x,dy=q.y-y,rr=q.r+r*.8;
+    if(dx*dx+dy*dy<rr*rr){q.tr=Math.min(9.5,Math.sqrt(q.tr*q.tr+r*r));q.r=Math.max(q.r,q.tr*.85);q.age=Math.min(q.age,1);q.fade=1;q.res=false;q.life=Math.max(q.life,8);return}}
+  if(G.beads.length>=G.o.cap)return;
+  G.beads.push(bead(x,y,r));
+  if(r>3.4&&R()<.6)for(let s=1+(R()*3|0);s>0;s--){const a=R()*TAU,dd=r*(1.6+R()*1.6),sb=bead(x+Math.cos(a)*dd,y+Math.sin(a)*dd,.5+R()*.8,true);sb.r=0;G.beads.push(sb)}
+}
+function glassStep(dt){
+  const o=G.o,B=G.beads;
+  G.acc+=dt*L3(...o.rate);while(G.acc>=1){G.acc--;land()}
+  for(let k=B.length-1;k>=0;k--){
+    const d=B[k];if(!d)continue;d.age+=dt;
+    if(d.r<d.tr)d.r=Math.min(d.tr,d.r+Math.max(d.tr,2)*dt*6);
+    if(d.run){
+      if(d.hold>0){d.hold-=dt;d.ey+=(1.05-d.ey)*dt*4}
+      else{
+        // bigger drops run faster (gravity vs. surface tension), stick-slip for small ones
+        const v=Math.min(260,14+24*Math.pow(Math.max(0,d.r-3),1.7)),dy=v*dt;
+        d.vx+=(R()-.5)*dt*60;d.vx*=Math.pow(.15,dt);d.y+=dy;d.x+=(d.vx+WX.drift*(1+WX.gust*.6*Math.sin(T*1.3+d.tr)))*dt;d.dist+=dy;
+        d.ey+=(Math.min(1.35,1.05+v/500)-d.ey)*dt*6;
+        const tp=d.trail[d.trail.length-1];if(d.y-tp.y>2.5){d.trail.push({x:d.x,y:d.y});if(d.trail.length>90)d.trail.shift()}
+        if(o.fog)wipe(d.x,d.y,d.r*.9,1);
+        if(d.dist>d.nextRes){d.nextRes=d.dist+7+R()*18;const rr=.45+R()*d.r*.2;
+          if(B.length<o.cap){const rb=bead(d.x+(R()-.5)*d.r*.5,d.y-d.r*1.1,rr,true);rb.r=rr;B.push(rb)}
+          d.tr=d.r=Math.sqrt(Math.max(0,d.r*d.r-rr*rr*.7))}
+        if(R()<dt*(d.r<4.2?1.4:.35))d.hold=.08+R()*(d.r<4.2?1.2:.3);
+        for(let m=B.length-1;m>=0;m--){const q=B[m];if(q===d||q.age<.05)continue;const dx=q.x-d.x,dy2=q.y-d.y,rr=d.r+q.r*.75;
+          if(dy2>-d.r&&dx*dx+dy2*dy2<rr*rr){d.tr=d.r=Math.min(10,Math.sqrt(d.r*d.r+q.r*q.r));d.x+=dx*.25;d.hold=0;if(q.run)endRun(q);B.splice(m,1);if(m<k)k--}}
+        if(d.r<3.1){endRun(d);d.life=d.age+2+R()*4}
+        else if(d.y>H+14){endRun(d);B.splice(k,1);continue}
+      }
+    }else if(!d.res&&d.r>=o.runR&&d.r>=d.tr*.98){startRun(d)}
+    else if(d.age>d.life){d.fade-=dt*.45;d.tr*=1-dt*.12;d.r=Math.min(d.r,d.tr);if(d.fade<=0){B.splice(k,1);continue}}
+  }
+  for(let k=G.rings.length-1;k>=0;k--){if((G.rings[k].age+=dt)>.42)G.rings.splice(k,1)}
+  for(let k=G.streaks.length-1;k>=0;k--){if((G.streaks[k].f-=dt*.3)<=0)G.streaks.splice(k,1)}
+  if(o.fog)fogStep(dt);
+}
+function strokeTrail(pts,w,a,x,y){
+  ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);if(x!==undefined)ctx.lineTo(x,y);
+  ctx.strokeStyle=th.dark?rgba(th.hi,.12*a):rgba(th.lo,.13*a);ctx.lineWidth=w;ctx.stroke();
+  ctx.strokeStyle=`rgba(255,255,255,${(th.dark?.10:.45)*a})`;ctx.lineWidth=Math.max(.6,w*.25);ctx.stroke();
+}
+function glassDraw(){
+  const o=G.o,D=th.drop;
+  if(o.fog)fogDraw(Math.min(1.4,o.fogA*WX.fog*(.85+.3*WX.night)));
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const s of G.streaks)strokeTrail(s.pts,s.w,s.f);
+  for(const d of G.beads)if(d.run&&d.trail.length>1)strokeTrail(d.trail,Math.max(1.2,d.r*.55),1,d.x,d.y-d.r*.5);
+  for(const d of G.beads){
+    if(d.r<.3)continue;const k=d.r/D.R,ey=d.ey,a=d.fade*(d.res?.85:1);
+    ctx.globalAlpha=a<1?Math.max(0,a):1;
+    ctx.drawImage(D.c,d.x-D.cx*k,d.y-D.cy*k*ey-(ey-1)*d.r*.6,D.S*k,D.S*k*ey);
+  }
+  ctx.globalAlpha=1;ctx.lineWidth=1;
+  for(const p0 of G.rings){const p=p0.age/.42;ctx.strokeStyle=rgba(th.dark?th.hi:th.lo,.45*(1-p)*(1-p));
+    ctx.beginPath();ctx.arc(p0.x,p0.y,1.5+p*(6+p0.s*2.6),0,TAU);ctx.stroke()}
+}
+
+/* =====================================================================
+   STYLE 2: Falling rain (enhanced)
+   ===================================================================== */
+const FL=[{z:.45,n:.45,a:.13,w:.7},{z:.75,n:.35,a:.22,w:1},{z:1.15,n:.2,a:.36,w:1.4}];
+const F={L:[[],[],[]],parts:[],rip:[],wind:.2,windMax:.6};
+const fallN=i=>Math.round(L3(70,170,320)*FL[i].n);
+function fdrop(L,top){const z=FL[L].z,len=(10+R()*16)*z*1.7,sp=H*Math.min(F.windMax,Math.abs(F.wind)+.1);
+  return {x:-20-(F.wind<0?sp:0)+R()*(W+40+sp),y:top?-len-R()*80:R()*H,len,v:(560+R()*240)*z*WX.speed,gy:L===2?H-6-R()*120:H+len+10}}
+function fallWind(){return WX.sx*WX.slant*(1+WX.gust*(.45*Math.sin(T*.37)+.25*Math.sin(T*1.7+1)))}
+function fallInit(){F.wind=fallWind();F.L=FL.map((l,i)=>{const a=[];for(let k=0;k<fallN(i);k++)a.push(fdrop(i,false));return a});F.parts=[];F.rip=[]}
+function fallRetune(){F.L.forEach((a,i)=>{const n=fallN(i);while(a.length<n)a.push(fdrop(i,true));a.length=n})}
+function fallStep(dt){
+  F.wind=fallWind();   // slant + gusts from wind_speed / gust_speed / wind_direction
+  F.L.forEach((arr,i)=>{for(const d of arr){
+    d.y+=d.v*dt;d.x-=d.v*dt*F.wind;
+    if(d.y>=d.gy){
+      if(i===2){const s=d.len/40;F.rip.length<60&&F.rip.push({x:d.x,y:d.gy,age:0,s});
+        for(let c=2+(R()*3|0);c>0&&F.parts.length<160;c--)F.parts.push({x:d.x,y:d.gy,vx:(R()-.5)*110-F.wind*60,vy:-60-R()*90,age:0})}
+      Object.assign(d,fdrop(i,true));
+    }else if(F.wind>=0?d.x<-60:d.x>W+60)Object.assign(d,fdrop(i,true));
+  }});
+  for(let k=F.parts.length-1;k>=0;k--){const p=F.parts[k];p.age+=dt;p.vy+=900*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.age>.45)F.parts.splice(k,1)}
+  for(let k=F.rip.length-1;k>=0;k--){if((F.rip[k].age+=dt)>.5)F.rip.splice(k,1)}
+}
+function fallDraw(){
+  const w=F.wind,c=th.hi;
+  ctx.lineCap='round';
+  F.L.forEach((arr,i)=>{const l=FL[i];
+    // one batched path per layer: tail ...
+    ctx.beginPath();for(const d of arr){ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+d.len*w,d.y-d.len)}
+    ctx.strokeStyle=rgba(c,l.a);ctx.lineWidth=l.w;ctx.stroke();
+    // ... plus a brighter head (motion-blur look) for the 2 near layers
+    if(i>0){ctx.beginPath();for(const d of arr){ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+d.len*.22*w,d.y-d.len*.22)}
+      ctx.strokeStyle=rgba(th.dark?mix(c,WHITE,.2):c,l.a*1.5);ctx.lineWidth=l.w*1.1;ctx.stroke()}
+  });
+  ctx.lineWidth=1;
+  for(const s of F.rip){const p=s.age/.5;ctx.strokeStyle=rgba(c,.42*(1-p));ctx.beginPath();ctx.ellipse(s.x,s.y,2+p*13*s.s,.8+p*3.4*s.s,0,0,TAU);ctx.stroke()}
+  ctx.fillStyle=rgba(th.dark?mix(c,WHITE,.3):c,.6);ctx.beginPath();for(const p of F.parts)ctx.rect(p.x-.7,p.y-.7,1.5,1.5);ctx.fill();
+}
+
+/* =====================================================================
+   STYLE 3: Night window bokeh (new) — out-of-focus lights behind wet glass
+   ===================================================================== */
+const BK={d:[]};
+function bkDisc(init){const n=th.bokeh.length,ci=th.dark?(R()<.55?(R()*2|0):(R()*n|0)):(R()*n|0);
+  return {x:R()*W,y:H*(.1+R()*.85),r:16+R()*44,ci,a:.35+R()*.5,vx:(R()-.5)*5,vy:(R()-.5)*2.5,ph:R()*TAU,sp:.3+R()*.7,age:init?R()*12:0,life:10+R()*18}}
+const bokehN=()=>Math.round(th.dark?L3(14,18,22):L3(8,10,12));
+function bokehInit(){BK.d=[];for(let k=bokehN();k>0;k--)BK.d.push(bkDisc(true));glassInit()}
+function bokehRetune(){const n=bokehN();while(BK.d.length<n)BK.d.push(bkDisc(false));BK.d.length=n}
+function bokehStep(dt){
+  for(let k=0;k<BK.d.length;k++){const b=BK.d[k];b.age+=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.age>b.life)BK.d[k]=bkDisc(false)}
+  glassStep(dt);
+}
+function bokehDraw(){
+  ctx.globalCompositeOperation=th.dark?'lighter':'source-over';
+  for(const b of BK.d){
+    const env=Math.min(1,b.age/2.5,(b.life-b.age)/2.5),tw=.8+.2*Math.sin(T*b.sp+b.ph);
+    ctx.globalAlpha=Math.min(1,Math.max(0,b.a*env*tw*(th.dark?.55:.5)*(.35+.9*WX.night)));
+    ctx.drawImage(th.bokeh[b.ci],b.x-b.r,b.y-b.r,b.r*2,b.r*2);
+  }
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  glassDraw();
+}
+
+/* =====================================================================
+   STYLE 4: Puddle ripples (new) — dark water surface seen from above
+   ===================================================================== */
+const P={im:[],acc:0};
+function puddleInit(){P.im=[];P.acc=0;for(let k=Math.round(L3(6,14,26));k>0;k--)pImpact(R()*1.4)}
+function pImpact(age){if(P.im.length<80)P.im.push({x:R()*W,y:R()*H,age:age||0,R:9+Math.pow(R(),1.5)*28,life:1.1+R()*.7})}
+function puddleStep(dt){P.acc+=dt*L3(5,12,26);while(P.acc>=1){P.acc--;pImpact(0)}
+  for(let k=P.im.length-1;k>=0;k--){const m=P.im[k];m.age+=dt;if(m.age>m.life+.4)P.im.splice(k,1)}}
+const PR=[1,.74,.5],PA=[.5,.34,.2];
+function puddleDraw(){
+  // faint moving sheen so the overlay reads as a water surface
+  const sx=(T*12)%(W*2),gr=ctx.createLinearGradient(sx-W,0,sx-W+W*.9,H);
+  const sc=th.dark?th.hi:WHITE;
+  gr.addColorStop(0,rgba(sc,0));gr.addColorStop(.5,rgba(sc,th.dark?.05:.12));gr.addColorStop(1,rgba(sc,0));
+  ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  const hi=th.dark?th.hi:mix(th.info,BLACK,.1),sh=th.dark?[0,0,0]:WHITE;
+  for(const m of P.im){
+    // 3 wave trains: crest (light) with trough (shadow) just outside it, travelling at ~constant speed
+    for(let i=0;i<3;i++){
+      const p=(m.age-i*.16)/m.life;if(p<0||p>1)continue;
+      const rad=1+m.R*PR[i]*(1-Math.pow(1-p,1.6)),a=Math.pow(1-p,1.3)*PA[i];
+      ctx.lineWidth=1.3*(1-p)+.45;
+      ctx.strokeStyle=rgba(hi,a);ctx.beginPath();ctx.ellipse(m.x,m.y,rad,rad*.9,0,0,TAU);ctx.stroke();
+      ctx.strokeStyle=rgba(sh,a*(th.dark?.6:.9));ctx.beginPath();ctx.ellipse(m.x,m.y,rad+1.5,(rad+1.5)*.9,0,0,TAU);ctx.stroke();
+    }
+    if(m.age<.14){const q=1-m.age/.14;ctx.fillStyle=`rgba(255,255,255,${.75*q})`;ctx.beginPath();ctx.arc(m.x,m.y,1+2*q,0,TAU);ctx.fill()}
+  }
+}
+
+/* =====================================================================
+   STYLE 5: Storm sheets + drifting mist (new)
+   ===================================================================== */
+const TS=200;let off,offX,pat=null;   // tile streaks are vertical; slant is applied as a skew from the wind
+const ST={mist:[]};
+function buildTile(){const c=mkC(TS,TS),g=c.getContext('2d');g.lineCap='round';
+  g.strokeStyle=rgba(th.hi,1);
+  for(let k=0;k<46;k++){const x=R()*TS,y=R()*TS,l=8+R()*20;g.globalAlpha=.25+R()*.75;g.lineWidth=.6+R()*.7;
+    for(const ox of [-TS,0,TS])for(const oy of [-TS,0,TS]){g.beginPath();g.moveTo(x+ox,y+oy);g.lineTo(x+ox,y+oy-l);g.stroke()}}
+  th.tile=c;pat=null;
+}
+function stormInit(){off=mkC(W,H);offX=off.getContext('2d');buildTile();
+  ST.mist=[];for(let k=0;k<5;k++)ST.mist.push({x:R()*W*1.4-W*.2,y:H*(.15+R()*.85),r:120+R()*160,v:-(6+R()*12),a:.35+R()*.4})}
+function stormStep(dt){const k=WX.sx*(.4+clamp(WX.slant/.3,0,1.8));for(const m of ST.mist){m.x+=m.v*dt*k;if(m.x<-m.r)m.x=W+m.r;else if(m.x>W+m.r)m.x=-m.r}}
+function stormDraw(){
+  if(!pat)pat=offX.createPattern(th.tile,'repeat');
+  const g=offX;g.globalCompositeOperation='source-over';g.clearRect(0,0,W,H);g.fillStyle=pat;
+  // two scrolling layers: far (small, slow) and near (scaled up, fast)
+  const sl=fallWind();
+  for(const [sc,sp,al] of [[.8,520,.55],[1.7,980,.9]]){
+    const oy=(T*sp*WX.speed/sc)%TS,span=Math.abs(sl)*(H/sc+2*TS);
+    g.save();g.globalAlpha=al;g.setTransform(sc,0,-sl*sc,sc,0,0);g.translate(0,oy);
+    g.fillRect(-TS-span,-oy-TS,W/sc+2*TS+2*span,H/sc+2*TS);g.restore();
+  }
+  // sheets: moving density bands along the wind direction
+  const ph=T*WX.sx*(.03+.1*WX.gust+.1*WX.slant),base=L3(.22,.32,.45),gr=g.createLinearGradient(0,0,W,H*.35);
+  for(let s=0;s<=16;s++){const u=s/16,v=Math.max(0,Math.sin(TAU*(u*1.6+ph)));gr.addColorStop(u,`rgba(0,0,0,${base+(1-base)*v*v})`)}
+  g.globalCompositeOperation='destination-in';g.fillStyle=gr;g.fillRect(0,0,W,H);g.globalCompositeOperation='source-over';
+  ctx.globalAlpha=Math.min(1,L3(.45,.7,.95)*(th.dark?1:1.15));ctx.drawImage(off,0,0,W,H);
+  // mist banks drifting
+  const mc=th.dark?mix(th.info,WHITE,.3):WHITE,mk=L3(.6,.85,1)*(.6+.6*WX.night);
+  ctx.globalCompositeOperation=th.dark?'screen':'source-over';
+  for(const m of ST.mist){ctx.globalAlpha=Math.min(1,m.a*mk*(th.dark?.26:.42));ctx.drawImage(tintedSoft(mc),m.x-m.r,m.y-m.r*.45,m.r*2,m.r*.9)}
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+}
+let softTint=null,softKey='';
+function tintedSoft(col){const key=col.join();if(key!==softKey){softKey=key;softTint=mkC(128,128);const g=softTint.getContext('2d');g.drawImage(th.soft,0,0);g.globalCompositeOperation='source-in';g.fillStyle=rgba(col,1);g.fillRect(0,0,128,128)}return softTint}
+
+/* ---------- registry + loop ---------- */
+const STY={
+  glass:{init:glassInit,step:glassStep,draw:glassDraw,mist:false},
+  fall:{init:fallInit,step:fallStep,draw:fallDraw,mist:true,retune:fallRetune},
+  bokeh:{init:bokehInit,step:bokehStep,draw:bokehDraw,mist:false,retune:bokehRetune},
+  puddle:{init:puddleInit,step:puddleStep,draw:puddleDraw,mist:false},
+  storm:{init:stormInit,step:stormStep,draw:stormDraw,mist:true},
+};
+function drawFrame(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);STY[mode].draw()}
+function stepAll(dt){T+=dt;STY[mode].step(dt)}
+function size(){const w=card.clientWidth,h=card.clientHeight;if(!w||!h)return;W=w;H=h;dpr=Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);readTheme();if(on)init()}
+function init(){
+  if(!STY[mode])mode='glass';
+  STY[mode].init();
+  for(let i=0;i<(rm?120:45);i++)stepAll(1/30);    // pre-warm so it never starts empty
+  mist.classList.toggle('on',on&&STY[mode].mist);
+  if(rm)drawFrame()
+}
+function loop(t){
+  raf=requestAnimationFrame(loop);
+  const dt=Math.min((t-last)/1000,.05);last=t;
+  stepAll(dt);drawFrame();
+}
+function start(){if(raf||rm||!on||document.hidden||!card.isConnected||!th)return;last=performance.now();raf=requestAnimationFrame(loop)}
+function stop(){if(raf)cancelAnimationFrame(raf);raf=0}
+let wxIn={raining:false,rate:3,wind:0,gust:0,humidity:70,temp:26,lux:20000};
+function rateToLv(r){r=Math.max(0,+r||0);if(r<=.5)return 1;if(r<=2.5)return 1+Math.log(r/.5)/Math.log(5);if(r<=10)return 2+Math.log(r/2.5)/Math.log(4);return 3}
+function applyWeather(w){
+  wxIn={...wxIn,...w};const i=wxIn;
+  const newLv=rateToLv(i.rate),lvChanged=Math.abs(newLv-lv)>.01;lv=newLv;
+  WX.label=i.rate<2.5?'drizzle':i.rate<10?'rain':'heavy';
+  // fixed lean (no wind_direction input: a mobile screen has no compass facing): always drifts the same way, more with wind
+  const w01=clamp((+i.wind||0)/45,0,1),lk=1;
+  WX.sx=1;
+  WX.slant=.12+.45*w01;
+  WX.gust=clamp(((+i.gust||0)-(+i.wind||0))/25+(+i.gust||0)/120,0,1);
+  WX.drift=-WX.sx*w01*lk*30;
+  const t=+i.temp,h=clamp(+i.humidity||1,1,100),g=Math.log(h/100)+17.62*t/(243.12+t),td=243.12*g/(17.62-g);
+  WX.fog=.25+.95*clamp(1-(t-td)/14,0,1);WX.td=td;
+  WX.night=clamp((4.3-Math.log10(Math.max(0,+i.lux||0)+1))/3.3,0,1);
+  WX.speed=.85+.12*(lv-1);
+  card.style.setProperty('--rain-k',(.75+.25*WX.night).toFixed(3));
+  card.style.setProperty('--mist-k',(.5+.5*WX.night).toFixed(3));
+  const wasOn=on;on=!!i.raining;
+  cv.classList.toggle('on',on);mist.classList.toggle('on',on&&STY[mode].mist);
+  clearTimeout(offTimer);
+  if(on&&!th)size();
+  if(on&&th){
+    if(!wasOn||rm)init();else if(lvChanged&&STY[mode].retune)STY[mode].retune();
+    start();
+  }else if(!on)offTimer=setTimeout(()=>{if(!on)stop()},1500);
+}
+
+function setStyle(name){if(!STY[name])return;mode=name;if(on&&th){init();start()}}
+document.addEventListener('visibilitychange',()=>{document.hidden?stop():start()});
+rmMq.addEventListener&&rmMq.addEventListener('change',e=>{rm=e.matches;stop();if(on){init();start()}});
+new ResizeObserver(()=>{if(card.clientWidth!==W||card.clientHeight!==H)size()}).observe(card);
+return {applyWeather,setStyle,resize:size,pause:stop,resume:start,styles:Object.keys(STY)};
+}
+
 class FloorConsoleCard extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
-    if (this._root) { this._applyTheme(); this._fpMount(); }
+    if (this._root) { this._applyTheme(); this._fpMount(); this._rainSetup(); }
+  }
+
+  // ---- rain overlay (config `rain`): see fccRainFx above ----
+  // rain: { entity (required: on = raining), rate, wind, gust, humidity, temperature, lux,
+  //         style: glass | fall | bokeh | puddle | storm | random (default random),
+  //         random_from: [styles "random" picks from, default ["glass","fall"]] }
+  _rainSetup() {
+    var rc = (this._config || {}).rain, box = this._root && this._root.getElementById("rainFx");
+    if (!box) return;
+    var on = !!(rc && rc.entity);
+    box.hidden = !on;
+    this._rainKey = null;
+    this._rainClipKey = null;
+    if (!on) { if (this._rainFx) { this._rainFx.applyWeather({ raining: false }); this._rainOn = false; } return; }
+    if (!this._rainFx) this._rainFx = fccRainFx(this, this._root.getElementById("rainCv"), this._root.getElementById("rainMist"));
+    var all = this._rainFx.styles;
+    if (rc.style && rc.style !== "random" && all.indexOf(rc.style) === -1)
+      console.warn("[floor-console-card] Unknown rain style '" + rc.style + "'. Valid: " + all.join(", ") + ", random. Falling back to random.");
+    if (this._hass) this._rainUpdate();
+  }
+  // keep the rain behind the floor plan: cut the map's rounded rectangle out of the overlay so the
+  // plan stays crisp and the rain shows around it. Re-measured on map resize and on every hass tick while raining.
+  _rainClip() {
+    var box = this._root && this._root.getElementById("rainFx");
+    if (!box || box.hidden) return;
+    var map = this._root.getElementById("fpMap");
+    if (map !== this._rainMapEl) {
+      if (this._rainMapRO) this._rainMapRO.disconnect();
+      this._rainMapEl = map;
+      if (map && window.ResizeObserver) {
+        this._rainMapRO = this._rainMapRO || new ResizeObserver(this._rainClip.bind(this));
+        this._rainMapRO.observe(map);
+      }
+    }
+    var W = this.clientWidth, H = this.clientHeight, key = "";
+    if (map && W && H) {
+      var hr = this.getBoundingClientRect(), r = map.getBoundingClientRect();
+      if (r.width > 4 && r.height > 4) {
+        var x = Math.round(r.left - hr.left), y = Math.round(r.top - hr.top), w = Math.round(r.width), h = Math.round(r.height);
+        var rr = Math.min(parseFloat(getComputedStyle(map).borderTopLeftRadius) || 0, w / 2, h / 2);
+        key = "path(evenodd,'M0 0H" + W + "V" + H + "H0Z" +
+          "M" + (x + rr) + " " + y + "H" + (x + w - rr) + "A" + rr + " " + rr + " 0 0 1 " + (x + w) + " " + (y + rr) +
+          "V" + (y + h - rr) + "A" + rr + " " + rr + " 0 0 1 " + (x + w - rr) + " " + (y + h) +
+          "H" + (x + rr) + "A" + rr + " " + rr + " 0 0 1 " + x + " " + (y + h - rr) +
+          "V" + (y + rr) + "A" + rr + " " + rr + " 0 0 1 " + (x + rr) + " " + y + "Z')";
+      }
+    }
+    if (key === this._rainClipKey) return;
+    this._rainClipKey = key;
+    box.style.clipPath = key;
+  }
+  _rainPick() {
+    var rc = this._config.rain, all = this._rainFx.styles, s = rc.style || "random";
+    if (all.indexOf(s) !== -1) return s;
+    var pool = (Array.isArray(rc.random_from) ? rc.random_from : ["glass", "fall"]).filter(function (x) { return all.indexOf(x) !== -1; });
+    if (!pool.length) pool = ["glass", "fall"];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  _rainUpdate() {
+    var rc = (this._config || {}).rain;
+    if (!rc || !rc.entity || !this._rainFx || !this._hass) return;
+    if (this._rainOn) this._rainClip();
+    var st = this._hass.states;
+    var num = function (id) { var e = id && st[id], v = e ? parseFloat(e.state) : NaN; return isNaN(v) ? undefined : v; };
+    var e = st[rc.entity];
+    var w = { raining: !!e && e.state === "on", rate: num(rc.rate), wind: num(rc.wind), gust: num(rc.gust), humidity: num(rc.humidity), temp: num(rc.temperature), lux: num(rc.lux) };
+    // ignore sensor jitter: compare on coarse values so a ticking lux/wind reading doesn't re-run the effect
+    var q = function (v, k) { return v === undefined ? "-" : Math.round(v * k); };
+    var key = [w.raining, q(w.rate, 4), q(w.wind, 1), q(w.gust, 1), q(w.humidity, .5), q(w.temp, 1), w.lux === undefined ? "-" : Math.round(Math.log10(w.lux + 1) * 4)].join("|");
+    if (key === this._rainKey) return;
+    this._rainKey = key;
+    if (w.raining && !this._rainOn) this._rainFx.setStyle(this._rainPick());   // new shower -> pick a style once, keep it until it stops
+    this._rainOn = w.raining;
+    if (w.raining) this._rainClip();
+    Object.keys(w).forEach(function (k) { if (w[k] === undefined) delete w[k]; });
+    this._rainFx.applyWeather(w);
   }
 
   // `theme: sun` follows sun.sun (or `sun_entity`): `theme_day` (default
@@ -811,12 +1240,14 @@ class FloorConsoleCard extends HTMLElement {
     ["pointerdown", "touchstart", "keydown"].forEach(function (ev) { this.addEventListener(ev, this._idleFn, { capture: true, passive: true }); }.bind(this));
     this._idleReset();
     this._hideHeader();
+    if (this._rainFx && this._rainOn) this._rainFx.resume();
     // alert live views that came up while the card was off screen
     if (this._root) this._root.querySelectorAll(".occcam").forEach(function (slot) {
       if (slot._fccCam) { var cam = slot._fccCam; slot._fccCam = null; this._mountOccCam(slot, cam); }
     }.bind(this));
   }
   disconnectedCallback() {
+    if (this._rainFx) this._rainFx.pause();
     if (this._fitRO) { this._fitRO.disconnect(); this._fitEl = null; }
     var hh = this._huiRoot && this._huiRoot.getElementById("fcc-hide-header");
     if (hh) hh.remove();
@@ -845,6 +1276,7 @@ class FloorConsoleCard extends HTMLElement {
     if (this._themeName() !== this._config.theme && this._themeShown !== this._themeName()) { this._themeShown = this._themeName(); this._applyTheme(); }
     this._render();
     this._renderPanel();
+    this._rainUpdate();
     this._fitSoon();
   }
 
@@ -891,6 +1323,7 @@ class FloorConsoleCard extends HTMLElement {
     root.innerHTML = this._skeleton();
     var $ = this._$ = function (id) { return root.getElementById(id); };
     this._root = root;
+    this._rainSetup();
 
     $("sheetClose").addEventListener("click", this._closeSheet.bind(this));
     $("sheetBack").addEventListener("click", function () { this._navBack = true; if (this._backFn) this._backFn(); this._navBack = false; }.bind(this));
@@ -2697,6 +3130,7 @@ class FloorConsoleCard extends HTMLElement {
 '.visitorbtn .plabel b{display:block;font-size:1.1rem;font-weight:600;color:var(--alert)}' +
 '.visitorbtn .plabel span{display:block;font-size:.78rem;color:var(--fg-dim)}' +
 '.visitorbtn .go{flex:none;font-size:.82rem;font-weight:600;color:var(--alert)}' +
+'.rainfx{position:absolute;inset:0;z-index:40;pointer-events:none;overflow:hidden}.rainfx canvas,.rainmist{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.rainfx canvas{opacity:0;transition:opacity 1.4s ease}.rainfx canvas.on{opacity:var(--rain-k,1)}.rainmist{opacity:0;transition:opacity 1.4s;background:radial-gradient(120% 60% at 50% 0%,color-mix(in srgb,var(--info) 22%,transparent),transparent 70%),linear-gradient(to top,color-mix(in srgb,var(--info) 12%,transparent),transparent 30%)}.rainmist.on{opacity:var(--mist-k,1)}' +
 '.scrim{position:absolute;inset:0;z-index:50;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .22s ease}' +
 '.scrim.open{opacity:1;pointer-events:auto}' +
 '.sheet{position:absolute;left:0;right:0;bottom:0;z-index:51;max-height:min(88%, 700px);display:flex;flex-direction:column;background:linear-gradient(180deg, var(--surface-2) 0%, var(--sheet-end) 100%);border:1px solid var(--line);border-bottom:none;border-radius:22px 22px 0 0;box-shadow:0 -20px 60px rgba(0,0,0,0.55);padding:10px 18px 16px;transform:translateY(100%);transition:transform .26s cubic-bezier(.2,.8,.2,1);}' +
@@ -2901,6 +3335,7 @@ class FloorConsoleCard extends HTMLElement {
 '<button class="qa-btn qa-alarm" id="alarmBtn"><span class="icon"></span><span class="lbl">' + this._t("security") + '</span><span class="sub">' + this._t("hold_open") + '</span></button>' +
 '</div>' +
 '<div class="visitorbar" id="visitorBar" hidden><button class="visitorbtn" id="visitorBtn"><span class="icon"></span><span class="plabel"><b>' + this._t("visitor_bar") + '</b><span>' + this._t("visitor_tap") + '</span></span><span class="go">' + this._t("view") + '</span></button></div>' +
+'<div class="rainfx" id="rainFx" hidden><div class="rainmist" id="rainMist"></div><canvas id="rainCv"></canvas></div>' +
 '<div class="scrim" id="scrim"><div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sheet-grab"></div><div class="sheet-head"><button class="sheet-back" id="sheetBack" aria-label="' + this._t("back") + '" hidden>‹</button><div class="icon" id="sheetIcon"></div><div class="sheet-titles"><h3 id="sheetTitle"></h3><p id="sheetSub"></p></div><button class="sheet-close" id="sheetClose" aria-label="' + this._t("close") + '">✕</button></div><div class="sheet-body" id="sheetBody"></div></div></div>' +
 '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
 '<g id="i-car" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l1.5-5.5A2 2 0 0 1 6.4 9h11.2a2 2 0 0 1 1.9 1.5L21 16"/><path d="M3 16h18v3a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><circle cx="7.5" cy="16" r="1.1"/><circle cx="16.5" cy="16" r="1.1"/></g>' +

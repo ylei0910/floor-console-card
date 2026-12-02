@@ -99,6 +99,36 @@ entities:
 
 Icons: `i-bulb i-fan i-ac i-curtain i-tv i-door i-gate i-car i-sofa i-bed i-book i-table i-stove i-cabinet i-balcony i-frame i-path i-tree i-bell i-shield i-cctv i-power i-drop i-vacuum i-moon i-away i-washer i-dryer`.
 
+## Rain effect
+
+Optional overlay that plays while a rain sensor is on (it never blocks taps, stays behind the floor plan, and sits under sheets and dialogs):
+
+```yaml
+rain:
+  entity: binary_sensor.outdoor_station_rain_status   # required: on = raining
+  rate: sensor.outdoor_station_rain_rate              # mm/h, sets drizzle / rain / heavy
+  wind: sensor.outdoor_station_wind_speed             # km/h, more lean and gusting
+  gust: sensor.outdoor_station_gust_speed             # km/h
+  humidity: sensor.outdoor_station_humidity           # %, with temperature: how fogged the glass gets
+  temperature: sensor.outdoor_station_temperature     # C
+  lux: sensor.outdoor_station_illuminance             # lx, darker = stronger haze
+  style: random                                       # see below
+  random_from: [glass, fall]                          # optional: what `random` picks from
+```
+
+Only `entity` is required; any other sensor you leave out uses a fixed default. Wind direction is not used: the rain always leans the same way.
+
+| `style` | Look | Cost |
+|---|---|---|
+| `glass` | Drops land on a window, run down, merge, wipe the fog | medium |
+| `fall` | Falling streaks in 3 depth layers, gusty wind, ground splashes | medium |
+| `bokeh` | Night street-light discs behind wet glass | medium |
+| `puddle` | Ripples on dark water seen from above | lowest |
+| `storm` | Scrolling rain sheets and drifting mist | highest |
+| `random` (default) | Picks one of `random_from` (default `glass`, `fall`) when a shower starts and keeps it until it stops | |
+
+A misspelled `style` falls back to `random` and logs the valid names in the browser console. With the OS "reduce motion" setting on, it draws one still frame instead of animating.
+
 ## Floor plan
 
 `floorplan` draws your floor as an oblique 3D plan in place of the area button. Floors stay square while walls stand up; the upper storey is raised by `storey` above rooms marked `ground: true`. Tapping any room opens its area's sheet (no back arrow); with `tap_radius: 26` only a circle of that many px around each icon is tappable instead, for rooms that sit close together; `all_areas: true` adds a small "All areas" chip that opens the area list. Each area shows its icon at the centre of its rooms, with corner dots for what's running besides lights (fan top-left, air-con top-right, TV / appliance bottom-left, curtain open bottom-right). A room glows while one of its lights is on: `lights` maps a light to a room, and unmapped lights light the area's first listed room.
