@@ -114,6 +114,7 @@ rain:
   lux: sensor.outdoor_station_illuminance             # lx, darker = stronger haze
   style: random                                       # see below
   random_from: [glass, fall]                          # optional: what `random` picks from
+  pause_in_sheet: false                               # optional: fade out + pause while a popup sheet is open (weak panels with live video)
 ```
 
 Only `entity` is required; any other sensor you leave out uses a fixed default. Wind direction is not used: the rain always leans the same way.

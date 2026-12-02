@@ -636,7 +636,7 @@ function fccRainFx(card, cv, mist) {
 const ctx=cv.getContext('2d');
 const rmMq=matchMedia('(prefers-reduced-motion: reduce)');
 let rm=rmMq.matches;
-let W=420,H=760,dpr=1,mode='glass',lv=2,on=false,raf=0,last=0,T=0,th=null,offTimer=0;
+let W=420,H=760,dpr=1,mode='glass',lv=2,on=false,held=false,raf=0,last=0,T=0,th=null,offTimer=0;
 /* ---------- helpers ---------- */
 const R=Math.random,TAU=6.2832;
 const mkC=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w|0);c.height=Math.max(1,h|0);return c};
@@ -936,15 +936,15 @@ function init(){
   if(!STY[mode])mode='glass';
   STY[mode].init();
   for(let i=0;i<(rm?120:45);i++)stepAll(1/30);    // pre-warm so it never starts empty
-  mist.classList.toggle('on',on&&STY[mode].mist);
+  mist.classList.toggle('on',on&&!held&&STY[mode].mist);
   if(rm)drawFrame()
 }
 function loop(t){
   raf=requestAnimationFrame(loop);
-  const dt=Math.min((t-last)/1000,.05);last=t;
+  const dt=Math.max(0,Math.min((t-last)/1000,.05));last=t;   // rAF's timestamp can precede performance.now() at start: never step backwards
   stepAll(dt);drawFrame();
 }
-function start(){if(raf||rm||!on||document.hidden||!card.isConnected||!th)return;last=performance.now();raf=requestAnimationFrame(loop)}
+function start(){if(raf||rm||!on||held||document.hidden||!card.isConnected||!th)return;last=performance.now();raf=requestAnimationFrame(loop)}
 function stop(){if(raf)cancelAnimationFrame(raf);raf=0}
 let wxIn={raining:false,rate:3,wind:0,gust:0,humidity:70,temp:26,lux:20000};
 function rateToLv(r){r=Math.max(0,+r||0);if(r<=.5)return 1;if(r<=2.5)return 1+Math.log(r/.5)/Math.log(5);if(r<=10)return 2+Math.log(r/2.5)/Math.log(4);return 3}
@@ -965,7 +965,7 @@ function applyWeather(w){
   card.style.setProperty('--rain-k',(.75+.25*WX.night).toFixed(3));
   card.style.setProperty('--mist-k',(.5+.5*WX.night).toFixed(3));
   const wasOn=on;on=!!i.raining;
-  cv.classList.toggle('on',on);mist.classList.toggle('on',on&&STY[mode].mist);
+  cv.classList.toggle('on',on&&!held);mist.classList.toggle('on',on&&!held&&STY[mode].mist);
   clearTimeout(offTimer);
   if(on&&!th)size();
   if(on&&th){
@@ -974,11 +974,16 @@ function applyWeather(w){
   }else if(!on)offTimer=setTimeout(()=>{if(!on)stop()},1500);
 }
 
+// hold(true): fade the overlay out and stop drawing (e.g. while a popup with live video is open); hold(false): resume
+function hold(f){f=!!f;if(f===held)return;held=f;
+  cv.classList.toggle('on',on&&!held);mist.classList.toggle('on',on&&!held&&!!STY[mode].mist);
+  clearTimeout(offTimer);
+  if(held)offTimer=setTimeout(()=>{if(held)stop()},1500);else if(on)start()}
 function setStyle(name){if(!STY[name])return;mode=name;if(on&&th){init();start()}}
 document.addEventListener('visibilitychange',()=>{document.hidden?stop():start()});
 rmMq.addEventListener&&rmMq.addEventListener('change',e=>{rm=e.matches;stop();if(on){init();start()}});
 new ResizeObserver(()=>{if(card.clientWidth!==W||card.clientHeight!==H)size()}).observe(card);
-return {applyWeather,setStyle,resize:size,pause:stop,resume:start,styles:Object.keys(STY)};
+return {applyWeather,setStyle,hold,resize:size,pause:stop,resume:start,styles:Object.keys(STY)};
 }
 
 class FloorConsoleCard extends HTMLElement {
@@ -990,7 +995,8 @@ class FloorConsoleCard extends HTMLElement {
   // ---- rain overlay (config `rain`): see fccRainFx above ----
   // rain: { entity (required: on = raining), rate, wind, gust, humidity, temperature, lux,
   //         style: glass | fall | bokeh | puddle | storm | random (default random),
-  //         random_from: [styles "random" picks from, default ["glass","fall"]] }
+  //         random_from: [styles "random" picks from, default ["glass","fall"]],
+  //         pause_in_sheet: true  (fade out + stop drawing while a popup sheet is open) }
   _rainSetup() {
     var rc = (this._config || {}).rain, box = this._root && this._root.getElementById("rainFx");
     if (!box) return;
@@ -1004,6 +1010,7 @@ class FloorConsoleCard extends HTMLElement {
     if (rc.style && rc.style !== "random" && all.indexOf(rc.style) === -1)
       console.warn("[floor-console-card] Unknown rain style '" + rc.style + "'. Valid: " + all.join(", ") + ", random. Falling back to random.");
     if (this._hass) this._rainUpdate();
+    this._rainHold();
   }
   // keep the rain behind the floor plan: cut the map's rounded rectangle out of the overlay so the
   // plan stays crisp and the rain shows around it. Re-measured on map resize and on every hass tick while raining.
@@ -1035,6 +1042,13 @@ class FloorConsoleCard extends HTMLElement {
     if (key === this._rainClipKey) return;
     this._rainClipKey = key;
     box.style.clipPath = key;
+  }
+  // rain.pause_in_sheet: fade out and stop the animation while a popup sheet is open (live video on weak panels)
+  _rainHold() {
+    var rc = (this._config || {}).rain;
+    if (!this._rainFx) return;
+    var open = !!(this._root && this._root.getElementById("scrim").classList.contains("open"));
+    this._rainFx.hold(!!(rc && rc.pause_in_sheet) && open);
   }
   _rainPick() {
     var rc = this._config.rain, all = this._rainFx.styles, s = rc.style || "random";
@@ -2237,6 +2251,7 @@ class FloorConsoleCard extends HTMLElement {
       });
     }
     $("scrim").classList.add("open");
+    this._rainHold();
     if (wasOpen) {
       // sheet-to-sheet switch: slide the new content in from the side it
       // navigated from (right when going deeper, left when going back)
@@ -2272,6 +2287,7 @@ class FloorConsoleCard extends HTMLElement {
   _closeSheet() {
     this._setVideoSheet(false);
     this._$("scrim").classList.remove("open");
+    this._rainHold();
     this._visitorSheetOpen = false;
     this._currentArea = null;
     this._applOpen = null;
