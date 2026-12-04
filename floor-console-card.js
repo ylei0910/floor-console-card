@@ -2125,6 +2125,15 @@ class FloorConsoleCard extends HTMLElement {
       });
     }).catch(function () {});
   }
+  _ensureHaMap() {
+    if (customElements.get("ha-map")) return Promise.resolve();
+    var self = this;
+    return window.loadCardHelpers().then(function (helpers) {
+      var c = helpers.createCardElement({ type: "map", entities: [{ entity: self._personIds()[0] || "zone.home" }] });
+      c.hass = self._hass;
+      return Promise.race([customElements.whenDefined("ha-map"), new Promise(function (r) { setTimeout(r, 8000); })]);
+    }).catch(function () {});
+  }
   _openPersonsSheet() {
     var h = this._hass, ids = this._personIds(), self = this;
     var homeN = ids.filter(function (e) { return h.states[e].state === "home"; }).length;
@@ -2146,26 +2155,28 @@ class FloorConsoleCard extends HTMLElement {
     });
     this._personSince(ids, body);
     if (withGps.length) {
-      // ha-map directly: the map card renders nothing when embedded in this HA version
-      var ents = withGps.concat(h.states["zone.home"] ? ["zone.home"] : []).map(function (e) { return { entity_id: e }; });
-      var m = document.createElement("ha-map");
-      m.hass = h; m.entities = ents; m.zoom = 14; m.autoFit = true; m.fitZones = true;
-      m.style.cssText = "display:block;height:100%;width:100%";
+      // ha-map directly: the map card renders nothing when embedded in this HA version.
+      // ha-map is lazy-loaded by HA (undefined on a fresh page), so a throwaway map
+      // card is created first to trigger its import.
       var slot = this._$("ppMap");
-      slot.appendChild(m);
-      this._ppMapEl = m;
-      // spinner over the map until its canvas is up (and tiles have had a moment), so it never shows blank
       var cover = document.createElement("div");
       cover.className = "cam-spin pp-cover";
       slot.appendChild(cover);
-      var t0 = Date.now(), iv = setInterval(function () {
-        var up = m.shadowRoot && m.shadowRoot.querySelector(".maplibregl-canvas");
-        if (!slot.isConnected || (up && Date.now() - t0 > 900) || Date.now() - t0 > 10000) {
-          clearInterval(iv);
-          cover.style.opacity = "0";
-          setTimeout(function () { cover.remove(); }, 250);
-        }
-      }, 150);
+      var hideCover = function () { cover.style.opacity = "0"; setTimeout(function () { cover.remove(); }, 250); };
+      var ents = withGps.concat(h.states["zone.home"] ? ["zone.home"] : []).map(function (e) { return { entity_id: e }; });
+      this._ensureHaMap().then(function () {
+        if (!slot.isConnected) return;
+        var m = document.createElement("ha-map");
+        m.hass = self._hass; m.entities = ents; m.zoom = 14; m.autoFit = true; m.fitZones = true;
+        m.style.cssText = "display:block;height:100%;width:100%";
+        slot.insertBefore(m, cover);
+        self._ppMapEl = m;
+        // ha-map marks its inner map element "drawn" once the map is really painted
+        var t0 = Date.now(), iv = setInterval(function () {
+          var d = m.shadowRoot && m.shadowRoot.getElementById("map");
+          if (!slot.isConnected || (d && d.classList.contains("drawn")) || Date.now() - t0 > 20000) { clearInterval(iv); hideCover(); }
+        }, 150);
+      });
     }
   }
 
