@@ -258,6 +258,8 @@ var FCC_I18N = {
     "p_since_left": "{d}前离开",
     "p_since_home": "{d}前到家",
     "dur_d": "{d} 天",
+    "dur_dh": "{d} 天 {h} 时",
+    "dur_over": "超过 {d} 天",
     "left_on": "{label}未关",
     "armed_home": "在家布防",
     "armed_away": "外出布防",
@@ -427,6 +429,8 @@ var FCC_I18N = {
     "p_since_left": "left {d} ago",
     "p_since_home": "arrived {d} ago",
     "dur_d": "{d} d",
+    "dur_dh": "{d}d {h}h",
+    "dur_over": "over {d} d",
     "left_on": "{label} still on",
     "armed_home": "Armed home",
     "armed_away": "Armed away",
@@ -2094,7 +2098,32 @@ class FloorConsoleCard extends HTMLElement {
   }
   _fmtAgo(ms) {
     var min = Math.max(1, Math.floor(ms / 60000));
-    return min >= 1440 ? this._t("dur_d", { d: Math.floor(min / 1440) }) : this._fmtMin(min);
+    return min >= 1440 ? this._t("dur_dh", { d: Math.floor(min / 1440), h: Math.floor(min % 1440 / 60) }) : this._fmtMin(min);
+  }
+  // "since": a state's last_changed restarts at every HA restart, so read the
+  // recorder history instead and ignore unavailable/unknown blips around restarts
+  _personSince(ids, body) {
+    var h = this._hass, self = this, DAYS = 7, now = Date.now();
+    if (!ids.length || !h.callWS) return;
+    h.callWS({ type: "history/history_during_period", start_time: new Date(now - DAYS * 864e5).toISOString(), end_time: new Date(now).toISOString(),
+      entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false }).then(function (res) {
+      ids.forEach(function (e) {
+        var cur = h.states[e].state, rows = (res[e] || []).filter(function (r) { return r.s !== "unavailable" && r.s !== "unknown"; });
+        var t = null, i = rows.length - 1;
+        while (i >= 0 && rows[i].s === cur) i--;
+        // run of the current state starts after rows[i]; reaching the window's start means "longer than the window"
+        var el = body.querySelector('.pp-row[data-pid="' + e + '"] small');
+        if (!el) return;
+        var where = el.getAttribute("data-where"), isHome = cur === "home", txt;
+        if (i < 0) txt = self._t(isHome ? "p_since_home" : "p_since_left", { d: self._t("dur_over", { d: DAYS }) });
+        else {
+          var lu = rows[i + 1].lu != null ? rows[i + 1].lu * 1000 : Date.parse(rows[i + 1].lc || rows[i + 1].last_changed);
+          if (isNaN(lu)) return;
+          txt = self._t(isHome ? "p_since_home" : "p_since_left", { d: self._fmtAgo(now - lu) });
+        }
+        el.textContent = where + " · " + txt;
+      });
+    }).catch(function () {});
   }
   _openPersonsSheet() {
     var h = this._hass, ids = this._personIds(), self = this;
@@ -2108,14 +2137,14 @@ class FloorConsoleCard extends HTMLElement {
       var st = h.states[e], at = st.attributes, name = at.friendly_name || e;
       var isHome = st.state === "home";
       var where = isHome ? self._t("p_home") : (st.state === "not_home" ? self._t("p_away") : st.state);
-      var since = self._t(isHome ? "p_since_home" : "p_since_left", { d: self._fmtAgo(Date.now() - Date.parse(st.last_changed)) });
       var av = at.entity_picture ? '<img src="' + at.entity_picture + '" alt="">' : '<span>' + name.trim().charAt(0).toUpperCase() + '</span>';
-      return '<div class="pp-row' + (isHome ? ' home' : '') + '" data-pid="' + e + '"><div class="pp-av">' + av + '</div><div class="pp-txt"><b>' + name + '</b><small>' + where + ' · ' + since + '</small></div></div>';
+      return '<div class="pp-row' + (isHome ? ' home' : '') + '" data-pid="' + e + '"><div class="pp-av">' + av + '</div><div class="pp-txt"><b>' + name + '</b><small data-where="' + where + '">' + where + '</small></div></div>';
     }).join("") + '</div>';
     body.innerHTML = html;
     body.querySelectorAll(".pp-row").forEach(function (r) {
       r.addEventListener("click", function () { self._moreInfo(r.getAttribute("data-pid")); });
     });
+    this._personSince(ids, body);
     if (withGps.length) {
       // ha-map directly: the map card renders nothing when embedded in this HA version
       var ents = withGps.concat(h.states["zone.home"] ? ["zone.home"] : []).map(function (e) { return { entity_id: e }; });
