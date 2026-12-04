@@ -252,6 +252,12 @@ var FCC_I18N = {
     "vs_paused": "已暂停",
     "vs_error": "故障",
     "away": "离家",
+    "persons_home": "{n}/{t} 人在家",
+    "p_home": "在家",
+    "p_away": "在外",
+    "p_since_left": "{d}前离开",
+    "p_since_home": "{d}前到家",
+    "dur_d": "{d} 天",
     "left_on": "{label}未关",
     "armed_home": "在家布防",
     "armed_away": "外出布防",
@@ -415,6 +421,12 @@ var FCC_I18N = {
     "vs_paused": "Paused",
     "vs_error": "Error",
     "away": "Away",
+    "persons_home": "{n}/{t} home",
+    "p_home": "Home",
+    "p_away": "Away",
+    "p_since_left": "left {d} ago",
+    "p_since_home": "arrived {d} ago",
+    "dur_d": "{d} d",
     "left_on": "{label} still on",
     "armed_home": "Armed home",
     "armed_away": "Armed away",
@@ -1553,8 +1565,10 @@ class FloorConsoleCard extends HTMLElement {
     }.bind(this));
     this._fpMount();
     $("badges").addEventListener("click", function (e) {
-      var badge = e.target.closest(".badge[data-list-sensor], .badge[data-power], .badge[data-appl], .badge[data-vac]");
+      var badge = e.target.closest(".badge[data-list-sensor], .badge[data-power], .badge[data-appl], .badge[data-vac], .badge[data-more], .badge[data-persons]");
       if (!badge) return;
+      if (badge.hasAttribute("data-more")) { this._moreInfo(badge.getAttribute("data-more")); return; }
+      if (badge.hasAttribute("data-persons")) { this._openPersonsSheet(); return; }
       if (badge.hasAttribute("data-vac")) { this._moreInfo((this._config || {}).vacuum); return; }
       if (badge.hasAttribute("data-appl")) { this._openApplianceSheet(parseInt(badge.getAttribute("data-appl"), 10)); return; }
       if (badge.hasAttribute("data-power")) { this._openPowerSheet(); return; }
@@ -2069,6 +2083,48 @@ class FloorConsoleCard extends HTMLElement {
   _badgeHTML(tone, iconId, label, n, listSensor) {
     var attrs = listSensor ? ' data-list-sensor="' + listSensor + '" data-list-icon="' + iconId + '" data-list-title="' + label + '"' : '';
     return '<span class="badge" style="--tone:var(' + tone + ')"' + attrs + '>' + this._icon(iconId) + '<span>' + label + '</span>' + (n != null ? '<span class="n">' + n + '</span>' : '') + '</span>';
+  }
+
+  // "Away" badge: the floor's family members (config `persons`, else every
+  // person.* with a known state) on a map, with who is home and since when.
+  _personIds() {
+    var h = this._hass, list = (this._config || {}).persons;
+    if (!list) list = Object.keys(h.states).filter(function (e) { return e.indexOf("person.") === 0 && h.states[e].state !== "unknown"; });
+    return list.filter(function (e) { return h.states[e]; });
+  }
+  _fmtAgo(ms) {
+    var min = Math.max(1, Math.floor(ms / 60000));
+    return min >= 1440 ? this._t("dur_d", { d: Math.floor(min / 1440) }) : this._fmtMin(min);
+  }
+  _openPersonsSheet() {
+    var h = this._hass, ids = this._personIds(), self = this;
+    var homeN = ids.filter(function (e) { return h.states[e].state === "home"; }).length;
+    this._openSheet({ name: this._t("away"), icon: "i-away", status: this._t("persons_home", { n: homeN, t: ids.length }), rows: [] });
+    var body = this._$("sheetBody");
+    var html = "";
+    var withGps = ids.filter(function (e) { var a = h.states[e].attributes; return a.latitude != null && a.longitude != null; });
+    if (withGps.length) html += '<div class="pp-map" id="ppMap"></div>';
+    html += '<div class="pp-list">' + ids.map(function (e) {
+      var st = h.states[e], at = st.attributes, name = at.friendly_name || e;
+      var isHome = st.state === "home";
+      var where = isHome ? self._t("p_home") : (st.state === "not_home" ? self._t("p_away") : st.state);
+      var since = self._t(isHome ? "p_since_home" : "p_since_left", { d: self._fmtAgo(Date.now() - Date.parse(st.last_changed)) });
+      var av = at.entity_picture ? '<img src="' + at.entity_picture + '" alt="">' : '<span>' + name.trim().charAt(0).toUpperCase() + '</span>';
+      return '<div class="pp-row' + (isHome ? ' home' : '') + '" data-pid="' + e + '"><div class="pp-av">' + av + '</div><div class="pp-txt"><b>' + name + '</b><small>' + where + ' · ' + since + '</small></div></div>';
+    }).join("") + '</div>';
+    body.innerHTML = html;
+    body.querySelectorAll(".pp-row").forEach(function (r) {
+      r.addEventListener("click", function () { self._moreInfo(r.getAttribute("data-pid")); });
+    });
+    if (withGps.length) {
+      // ha-map directly: the map card renders nothing when embedded in this HA version
+      var ents = withGps.concat(h.states["zone.home"] ? ["zone.home"] : []).map(function (e) { return { entity_id: e }; });
+      var m = document.createElement("ha-map");
+      m.hass = h; m.entities = ents; m.zoom = 14; m.autoFit = true; m.fitZones = true;
+      m.style.cssText = "display:block;height:100%;width:100%";
+      this._$("ppMap").appendChild(m);
+      this._ppMapEl = m;
+    }
   }
 
   _openEntityListSheet(sensorId, title, icon) {
@@ -2798,13 +2854,14 @@ class FloorConsoleCard extends HTMLElement {
       var b = this._applianceBadge(a, i);
       if (b) out.push(b);
     }.bind(this));
-    if (away) out.push(this._badgeHTML("--info", "i-away", this._t("away")));
+    if (away) out.push(this._badgeHTML("--info", "i-away", this._t("away")).replace('class="badge"', 'class="badge" data-persons="1"'));
     // nobody home but a power switch is still on
     if (away) (cfg.power || []).forEach(function (p) {
       if (this._isOn(p.entity)) out.push(this._badgeHTML("--alert", p.icon, this._t("left_on", { label: p.label })).replace('class="badge"', 'class="badge" data-power="1"'));
     }.bind(this));
-    if (alarm === "armed_home") out.push(this._badgeHTML("--alert", "i-shield", this._t("armed_home")));
-    if (alarm === "armed_away") out.push(this._badgeHTML("--alert", "i-shield", this._t("armed_away")));
+    var alarmMore = function (html) { return html.replace('class="badge"', 'class="badge" data-more="' + cfg.alarm.entity + '"'); };
+    if (alarm === "armed_home") out.push(alarmMore(this._badgeHTML("--alert", "i-shield", this._t("armed_home"))));
+    if (alarm === "armed_away") out.push(alarmMore(this._badgeHTML("--alert", "i-shield", this._t("armed_away"))));
     var badgesEl = $("badges");
     var newBadges = out.join("");
     if (badgesEl.innerHTML !== newBadges) badgesEl.innerHTML = newBadges;
@@ -2897,6 +2954,7 @@ class FloorConsoleCard extends HTMLElement {
     this._syncRows();
     this._fpRender();
     if (this._embedEl) this._embedEl.hass = h;
+    if (this._ppMapEl && this._ppMapEl.isConnected) this._ppMapEl.hass = h;
   }
 
   // Alert cards, in priority order: the gate alert, then one card per camera
@@ -3253,6 +3311,17 @@ class FloorConsoleCard extends HTMLElement {
 '.badge .n{font-family:var(--font-mono);font-variant-numeric:tabular-nums}' +
 '.badge-static{cursor:default}' +
 '.appl-info{margin-bottom:8px}' +
+'.pp-map{height:200px;border-radius:14px;overflow:hidden;margin-bottom:10px;border:1px solid var(--line);isolation:isolate}' +
+'.app.panel .pp-map{height:130px}' +
+'.pp-map>*{display:block;height:100%}' +
+'.pp-list{display:flex;flex-direction:column;gap:6px}' +
+'.pp-row{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);cursor:pointer}' +
+'.pp-av{width:38px;height:38px;border-radius:50%;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb, var(--info) 22%, transparent);color:var(--info);font-weight:700;filter:grayscale(1);opacity:.75}' +
+'.pp-row.home .pp-av{filter:none;opacity:1}' +
+'.pp-av img{width:100%;height:100%;object-fit:cover}' +
+'.pp-txt{display:flex;flex-direction:column;min-width:0}' +
+'.pp-txt b{font-size:.9rem;font-weight:600;color:var(--fg)}' +
+'.pp-txt small{font-size:.75rem;color:var(--fg-dim)}' +
 '.appl-line{display:flex;justify-content:space-between;align-items:baseline;padding:9px 2px;border-bottom:1px solid var(--line);font-size:.85rem}' +
 '.appl-line span{color:var(--fg-dim)}' +
 '.appl-line b{font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums}' +
