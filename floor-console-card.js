@@ -2122,8 +2122,21 @@ class FloorConsoleCard extends HTMLElement {
       var m = document.createElement("ha-map");
       m.hass = h; m.entities = ents; m.zoom = 14; m.autoFit = true; m.fitZones = true;
       m.style.cssText = "display:block;height:100%;width:100%";
-      this._$("ppMap").appendChild(m);
+      var slot = this._$("ppMap");
+      slot.appendChild(m);
       this._ppMapEl = m;
+      // spinner over the map until its canvas is up (and tiles have had a moment), so it never shows blank
+      var cover = document.createElement("div");
+      cover.className = "cam-spin pp-cover";
+      slot.appendChild(cover);
+      var t0 = Date.now(), iv = setInterval(function () {
+        var up = m.shadowRoot && m.shadowRoot.querySelector(".maplibregl-canvas");
+        if (!slot.isConnected || (up && Date.now() - t0 > 900) || Date.now() - t0 > 10000) {
+          clearInterval(iv);
+          cover.style.opacity = "0";
+          setTimeout(function () { cover.remove(); }, 250);
+        }
+      }, 150);
     }
   }
 
@@ -3313,7 +3326,9 @@ class FloorConsoleCard extends HTMLElement {
 '.appl-info{margin-bottom:8px}' +
 '.pp-map{height:200px;border-radius:14px;overflow:hidden;margin-bottom:10px;border:1px solid var(--line);isolation:isolate}' +
 '.app.panel .pp-map{height:130px}' +
-'.pp-map>*{display:block;height:100%}' +
+'.pp-map{position:relative;background:color-mix(in srgb,var(--accent-strong) 8%,var(--surface-2))}' +
+'.pp-map>ha-map{display:block;height:100%}' +
+'.pp-cover{background:inherit;transition:opacity .25s;pointer-events:none;z-index:2}' +
 '.pp-list{display:flex;flex-direction:column;gap:6px}' +
 '.pp-row{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);cursor:pointer}' +
 '.pp-av{width:38px;height:38px;border-radius:50%;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb, var(--info) 22%, transparent);color:var(--info);font-weight:700;filter:grayscale(1);opacity:.75}' +
