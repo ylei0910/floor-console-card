@@ -252,6 +252,7 @@ var FCC_I18N = {
     "vs_paused": "已暂停",
     "vs_error": "故障",
     "away": "离家",
+    "persons_title": "家人位置",
     "persons_home": "{n}/{t} 人在家",
     "p_home": "在家",
     "p_away": "在外",
@@ -423,6 +424,7 @@ var FCC_I18N = {
     "vs_paused": "Paused",
     "vs_error": "Error",
     "away": "Away",
+    "persons_title": "Family",
     "persons_home": "{n}/{t} home",
     "p_home": "Home",
     "p_away": "Away",
@@ -2137,7 +2139,7 @@ class FloorConsoleCard extends HTMLElement {
   _openPersonsSheet() {
     var h = this._hass, ids = this._personIds(), self = this;
     var homeN = ids.filter(function (e) { return h.states[e].state === "home"; }).length;
-    this._openSheet({ name: this._t("away"), icon: "i-away", status: this._t("persons_home", { n: homeN, t: ids.length }), rows: [] });
+    this._openSheet({ name: this._t("persons_title"), icon: "i-away", status: this._t("persons_home", { n: homeN, t: ids.length }), rows: [] });
     var body = this._$("sheetBody");
     var html = "";
     var withGps = ids.filter(function (e) { var a = h.states[e].attributes; return a.latitude != null && a.longitude != null; });
