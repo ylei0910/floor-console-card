@@ -1205,7 +1205,7 @@ class FloorConsoleCard extends HTMLElement {
   }
 
   // ---- rain overlay (config `rain`): see fccRainFx above ----
-  // rain: { entity (required: on = raining), rate, wind, gust, humidity, temperature, lux,
+  // rain: { entity (required: on = wet), total (accumulated rain sensor: tells rain from dew), rate, wind, gust, humidity, temperature, lux,
   //         style: glass | fall | bokeh | puddle | storm | random (default random),
   //         random_from: [styles "random" picks from, default ["glass","fall"]],
   //         pause_in_sheet: true  (fade out + stop drawing while a popup sheet is open) }
@@ -1216,6 +1216,8 @@ class FloorConsoleCard extends HTMLElement {
     box.hidden = !on;
     this._rainKey = null;
     this._rainClipKey = null;
+    this._rainLatch = false;
+    this._rainWet = undefined;
     if (!on) { if (this._rainFx) { this._rainFx.applyWeather({ raining: false }); this._rainOn = false; } return; }
     if (!this._rainFx) this._rainFx = fccRainFx(this, this._root.getElementById("rainCv"), this._root.getElementById("rainMist"));
     var all = this._rainFx.styles;
@@ -1276,7 +1278,22 @@ class FloorConsoleCard extends HTMLElement {
     var st = this._hass.states;
     var num = function (id) { var e = id && st[id], v = e ? parseFloat(e.state) : NaN; return isNaN(v) ? undefined : v; };
     var e = st[rc.entity];
-    var w = { raining: !!e && e.state === "on", rate: num(rc.rate), wind: num(rc.wind), gust: num(rc.gust), humidity: num(rc.humidity), temp: num(rc.temperature), lux: num(rc.lux) };
+    // The station's "moisture" sensor also goes on for dew. While it is on, `total` (the accumulated rain sensor)
+    // tells real rain from dew: a shower raises the total well after the sensor turned wet, whereas a reload bumps
+    // both within milliseconds and dew never moves it. Both timestamps come from HA, so device clock skew is moot.
+    // Once confirmed the shower stays on until the sensor goes off; unavailable/unknown keep the last value.
+    var wet = e && e.state === "on" ? true : e && e.state === "off" ? false : !!this._rainWet;
+    this._rainWet = wet;
+    var raining = wet;
+    if (!wet) this._rainLatch = false;
+    else if (rc.total) {
+      if (!this._rainLatch) {
+        var tot = st[rc.total], tc = tot ? Date.parse(tot.last_changed) : NaN, sc = e ? Date.parse(e.last_changed) : NaN;
+        this._rainLatch = !isNaN(tc) && !isNaN(sc) && tc > sc + 10000;
+      }
+      raining = this._rainLatch;
+    }
+    var w = { raining: raining, rate: num(rc.rate), wind: num(rc.wind), gust: num(rc.gust), humidity: num(rc.humidity), temp: num(rc.temperature), lux: num(rc.lux) };
     // ignore sensor jitter: compare on coarse values so a ticking lux/wind reading doesn't re-run the effect
     var q = function (v, k) { return v === undefined ? "-" : Math.round(v * k); };
     var key = [w.raining, q(w.rate, 4), q(w.wind, 1), q(w.gust, 1), q(w.humidity, .5), q(w.temp, 1), w.lux === undefined ? "-" : Math.round(Math.log10(w.lux + 1) * 4)].join("|");

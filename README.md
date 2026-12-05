@@ -106,6 +106,7 @@ Optional overlay that plays while a rain sensor is on (it never blocks taps, sta
 ```yaml
 rain:
   entity: binary_sensor.outdoor_station_rain_status   # required: on = raining
+  total: sensor.outdoor_station_precipitation         # recommended: accumulated rain; tells real rain from dew
   rate: sensor.outdoor_station_rain_rate              # mm/h, sets drizzle / rain / heavy
   wind: sensor.outdoor_station_wind_speed             # km/h, more lean and gusting
   gust: sensor.outdoor_station_gust_speed             # km/h
@@ -117,7 +118,9 @@ rain:
   pause_in_sheet: false                               # optional: fade out + pause while a popup sheet is open (weak panels with live video)
 ```
 
-Only `entity` is required; any other sensor you leave out uses a fixed default. Wind direction is not used: the rain always leans the same way.
+Only `entity` is required; any other sensor you leave out uses a fixed default.
+
+Moisture sensors also go on for dew. With `total` set, the overlay waits until the total first rises more than 10 s after the sensor turned wet (a reload bumps both together, dew never moves the total), then stays on until the sensor goes off. Without `total` the sensor alone decides. While it is raining an unavailable sensor keeps the last value. Wind direction is not used: the rain always leans the same way.
 
 | `style` | Look | Cost |
 |---|---|---|
