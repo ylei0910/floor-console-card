@@ -1249,8 +1249,9 @@ class FloorConsoleCard extends HTMLElement {
     box.hidden = !on;
     this._rainKey = null;
     this._rainClipKey = null;
-    this._rainLatch = false;
-    this._rainWet = undefined;
+    this._rainWet = undefined; this._rainBoot = true; this._rainSeen = 0; this._rainWetSince = null; this._rainTipSince = false;
+    this._rainPrev = null; this._rainTips = []; this._rainUntil = 0; this._rainBackfilled = false;
+    clearTimeout(this._rainTimer);
     if (!on) { if (this._rainFx) { this._rainFx.applyWeather({ raining: false }); this._rainOn = false; } return; }
     if (!this._rainFx) { this._rainFx = fccRainFx(this, this._root.getElementById("rainCv"), this._root.getElementById("rainMist")); this._rainFx.setLite(this._perfLite()); }
     var all = this._rainFx.styles;
@@ -1304,6 +1305,39 @@ class FloorConsoleCard extends HTMLElement {
     if (!pool.length) pool = ["glass", "fall"];
     return pool[Math.floor(Math.random() * pool.length)];
   }
+  // one rise of the accumulated-rain sensor at local time t (ms, performance.now scale)
+  _rainTip(t, d, live) {
+    var win = this._rainTips = (this._rainTips || []).filter(function (x) { return t - x.t <= 720000; });
+    win.push({ t: t, d: d });
+    var sum = win.reduce(function (a, x) { return a + x.d; }, 0);
+    var freshWet = live && this._rainWet && this._rainWetSince != null && t - this._rainWetSince <= 1800000 && !this._rainTipSince;
+    if (live) this._rainTipSince = true;
+    if (sum >= 0.2 - 1e-6 || freshWet || t <= (this._rainUntil || 0)) this._rainUntil = Math.max(this._rainUntil || 0, t + 1200000);
+  }
+  // after a page load, replay the last 15 min of the total so a shower already under way is recognised right away
+  _rainBackfill() {
+    var rc = (this._config || {}).rain, h = this._hass;
+    this._rainBackfilled = true;
+    if (!rc || !rc.total || !h || !h.callWS) return;
+    var self = this, nowMs = performance.now(), wall = Date.now() / 1000;
+    h.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - 900000).toISOString(), entity_ids: [rc.total],
+      minimal_response: true, no_attributes: true, significant_changes_only: false }).then(function (res) {
+      var rows = res && res[rc.total];
+      if (!rows || self._rainBackfilled !== true) return;
+      var prev = null, tips = [];
+      rows.forEach(function (r) {
+        var v = parseFloat(r.s), ts = r.lu != null ? r.lu : r.lc;
+        if (isNaN(v) || ts == null) return;
+        if (prev != null && v - prev > 0 && v - prev <= 2) tips.push({ t: nowMs - (wall - ts) * 1000, d: v - prev });
+        prev = v;
+      });
+      var live = self._rainTips || [];
+      self._rainTips = [];
+      tips.forEach(function (x) { self._rainTip(x.t, x.d, false); });
+      live.forEach(function (x) { self._rainTip(x.t, x.d, false); });
+      self._rainUpdate();
+    }).catch(function () {});
+  }
   _rainUpdate() {
     var rc = (this._config || {}).rain;
     if (!rc || !rc.entity || !this._rainFx || !this._hass) return;
@@ -1311,20 +1345,34 @@ class FloorConsoleCard extends HTMLElement {
     var st = this._hass.states;
     var num = function (id) { var e = id && st[id], v = e ? parseFloat(e.state) : NaN; return isNaN(v) ? undefined : v; };
     var e = st[rc.entity];
-    // The station's "moisture" sensor also goes on for dew. While it is on, `total` (the accumulated rain sensor)
-    // tells real rain from dew: a shower raises the total well after the sensor turned wet, whereas a reload bumps
-    // both within milliseconds and dew never moves it. Both timestamps come from HA, so device clock skew is moot.
-    // Once confirmed the shower stays on until the sensor goes off; unavailable/unknown keep the last value.
-    var wet = e && e.state === "on" ? true : e && e.state === "off" ? false : !!this._rainWet;
+    // The station's "moisture" sensor also goes on for dew, drizzle drips and damp air, sometimes for hours. While it is on,
+    // `total` (the accumulated-rain sensor) decides whether it is really raining, from how often it ticks up:
+    //   start: total rose >= 0.2 mm within 12 min, or its first rise within 30 min of the sensor turning wet
+    //   hold:  every rise keeps it on until 20 min after that rise; the sensor going off ends it at once
+    // Only numeric rises count (drops are resets, steps above 2 mm are reconnect junk), never `last_changed`, which HA bumps on
+    // reloads. All timing uses performance.now() at the moment a state arrives, so the device clock does not matter.
+    var now = performance.now(), wet;
+    if (e && (e.state === "on" || e.state === "off")) { wet = e.state === "on"; this._rainSeen = now; }
+    else wet = !!this._rainWet && now - (this._rainSeen || 0) < 600000;   // unavailable/unknown: keep the last value for 10 min
+    if (wet && !this._rainWet) { this._rainWetSince = this._rainBoot ? null : now; this._rainTipSince = false; }
     this._rainWet = wet;
+    this._rainBoot = false;
     var raining = wet;
-    if (!wet) this._rainLatch = false;
+    if (!wet) { this._rainUntil = 0; this._rainWetSince = null; }
     else if (rc.total) {
-      if (!this._rainLatch) {
-        var tot = st[rc.total], tc = tot ? Date.parse(tot.last_changed) : NaN, sc = e ? Date.parse(e.last_changed) : NaN;
-        this._rainLatch = !isNaN(tc) && !isNaN(sc) && tc > sc + 10000;
+      var tot = st[rc.total], v = tot && tot.state !== "unavailable" && tot.state !== "unknown" ? parseFloat(tot.state) : NaN;
+      if (!isNaN(v)) {
+        var d = this._rainPrev == null ? 0 : Math.round((v - this._rainPrev) * 100) / 100;
+        this._rainPrev = v;
+        if (d > 0 && d <= 2) this._rainTip(now, d, true);
       }
-      raining = this._rainLatch;
+      this._rainTips = (this._rainTips || []).filter(function (t) { return now - t.t <= 720000; });
+      raining = now <= (this._rainUntil || 0);
+      if (raining) {
+        clearTimeout(this._rainTimer);
+        this._rainTimer = setTimeout(this._rainUpdate.bind(this), this._rainUntil - now + 100);
+      }
+      if (!this._rainBackfilled) this._rainBackfill();
     }
     var w = { raining: raining, rate: num(rc.rate), wind: num(rc.wind), gust: num(rc.gust), humidity: num(rc.humidity), temp: num(rc.temperature), lux: num(rc.lux) };
     // ignore sensor jitter: compare on coarse values so a ticking lux/wind reading doesn't re-run the effect

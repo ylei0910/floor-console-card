@@ -107,7 +107,7 @@ Optional overlay that plays while a rain sensor is on (it never blocks taps, sta
 ```yaml
 rain:
   entity: binary_sensor.outdoor_station_rain_status   # required: on = raining
-  total: sensor.outdoor_station_precipitation         # recommended: accumulated rain; tells real rain from dew
+  total: sensor.outdoor_station_precipitation         # recommended: accumulated rain; tells real rain from dew and drizzle drips
   rate: sensor.outdoor_station_rain_rate              # mm/h, sets drizzle / rain / heavy
   wind: sensor.outdoor_station_wind_speed             # km/h, more lean and gusting
   gust: sensor.outdoor_station_gust_speed             # km/h
@@ -121,7 +121,7 @@ rain:
 
 Only `entity` is required; any other sensor you leave out uses a fixed default.
 
-Moisture sensors also go on for dew. With `total` set, the overlay waits until the total first rises more than 10 s after the sensor turned wet (a reload bumps both together, dew never moves the total), then stays on until the sensor goes off. Without `total` the sensor alone decides. While it is raining an unavailable sensor keeps the last value. Wind direction is not used: the rain always leans the same way.
+Moisture sensors also go on for dew, drizzle drips and damp air, sometimes for hours. With `total` set, the overlay only plays while the accumulated rain is really rising: it starts when the total gains 0.2 mm or more within 12 minutes (or on its first rise within 30 minutes of the sensor turning wet) and each rise keeps it on for another 20 minutes; the sensor going off stops it at once. Only numeric rises count (resets and jumps above 2 mm are ignored, `last_changed` is never used), and timing uses the device's own timer, so clock skew does not matter. After a page load the last 15 minutes of the total are read back so a shower already under way is recognised. Very light drizzle (under about 0.4 mm/h) is therefore not shown. Without `total` the sensor alone decides. While the sensor is unavailable the last value is kept for up to 10 minutes. Wind direction is not used: the rain always leans the same way.
 
 | `style` | Look | Cost |
 |---|---|---|
