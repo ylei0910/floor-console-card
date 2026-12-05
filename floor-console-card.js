@@ -848,7 +848,7 @@ function fccRainFx(card, cv, mist) {
 const ctx=cv.getContext('2d');
 const rmMq=matchMedia('(prefers-reduced-motion: reduce)');
 let rm=rmMq.matches;
-let W=420,H=760,dpr=1,mode='glass',lv=2,on=false,held=false,raf=0,last=0,T=0,th=null,offTimer=0;
+let lite=false,lastDraw=0,W=420,H=760,dpr=1,mode='glass',lv=2,on=false,held=false,raf=0,last=0,T=0,th=null,offTimer=0;
 /* ---------- helpers ---------- */
 const R=Math.random,TAU=6.2832;
 const mkC=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w|0);c.height=Math.max(1,h|0);return c};
@@ -1007,7 +1007,7 @@ function glassDraw(){
    ===================================================================== */
 const FL=[{z:.45,n:.45,a:.13,w:.7},{z:.75,n:.35,a:.22,w:1},{z:1.15,n:.2,a:.36,w:1.4}];
 const F={L:[[],[],[]],parts:[],rip:[],wind:.2,windMax:.6};
-const fallN=i=>Math.round(L3(70,170,320)*FL[i].n);
+const fallN=i=>Math.round(L3(70,170,320)*FL[i].n*(lite?.6:1));
 function fdrop(L,top){const z=FL[L].z,len=(10+R()*16)*z*1.7,sp=H*Math.min(F.windMax,Math.abs(F.wind)+.1);
   return {x:-20-(F.wind<0?sp:0)+R()*(W+40+sp),y:top?-len-R()*80:R()*H,len,v:(560+R()*240)*z*WX.speed,gy:L===2?H-6-R()*120:H+len+10}}
 function fallWind(){return WX.sx*WX.slant*(1+WX.gust*(.45*Math.sin(T*.37)+.25*Math.sin(T*1.7+1)))}
@@ -1143,7 +1143,7 @@ const STY={
 };
 function drawFrame(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);STY[mode].draw()}
 function stepAll(dt){T+=dt;STY[mode].step(dt)}
-function size(){const w=card.clientWidth,h=card.clientHeight;if(!w||!h)return;W=w;H=h;dpr=Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);readTheme();if(on)init()}
+function size(){const w=card.clientWidth,h=card.clientHeight;if(!w||!h)return;W=w;H=h;dpr=lite?1:Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);readTheme();if(on)init()}
 function init(){
   if(!STY[mode])mode='glass';
   STY[mode].init();
@@ -1153,9 +1153,12 @@ function init(){
 }
 function loop(t){
   raf=requestAnimationFrame(loop);
+  if(lite&&t-lastDraw<38)return;   // lite: ~24 fps cap (accumulated dt keeps the motion speed right)
+  lastDraw=t;
   const dt=Math.max(0,Math.min((t-last)/1000,.05));last=t;   // rAF's timestamp can precede performance.now() at start: never step backwards
   stepAll(dt);drawFrame();
 }
+function setLite(f){f=!!f;if(f===lite)return;lite=f;if(th){size()}else if(on)size()}
 function start(){if(raf||rm||!on||held||document.hidden||!card.isConnected||!th)return;last=performance.now();raf=requestAnimationFrame(loop)}
 function stop(){if(raf)cancelAnimationFrame(raf);raf=0}
 let wxIn={raining:false,rate:3,wind:0,gust:0,humidity:70,temp:26,lux:20000};
@@ -1195,13 +1198,43 @@ function setStyle(name){if(!STY[name])return;mode=name;if(on&&th){init();start()
 document.addEventListener('visibilitychange',()=>{document.hidden?stop():start()});
 rmMq.addEventListener&&rmMq.addEventListener('change',e=>{rm=e.matches;stop();if(on){init();start()}});
 new ResizeObserver(()=>{if(card.clientWidth!==W||card.clientHeight!==H)size()}).observe(card);
-return {applyWeather,setStyle,hold,resize:size,pause:stop,resume:start,styles:Object.keys(STY)};
+return {applyWeather,setStyle,setLite,hold,resize:size,pause:stop,resume:start,styles:Object.keys(STY)};
 }
 
 class FloorConsoleCard extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
-    if (this._root) { this._applyTheme(); this._fpMount(); this._rainSetup(); }
+    if (this._root) { this._applyTheme(); this._fpMount(); this._rainSetup(); this._applyPerf(); }
+  }
+
+  // ---- performance (config `perf`: "lite" | "full" | "auto") ----
+  // lite = cheap animations only (transform/opacity, no layout/box-shadow animation, no blur/backdrop-filter, rain capped at ~24 fps,
+  // 1x canvas, fewer drops). Default: lite on layout: panel, auto elsewhere (auto = sample frame times once, switch to lite if slow).
+  _perfLite() {
+    var p = (this._config || {}).perf;
+    if (p === "lite") return true;
+    if (p === "full") return false;
+    return (this._config || {}).layout === "panel" || !!this._perfSlow;
+  }
+  _applyPerf() {
+    var app = this._root && this._root.querySelector(".app");
+    var lite = this._perfLite();
+    if (app) app.classList.toggle("lite", lite);
+    if (this._rainFx) this._rainFx.setLite(lite);
+    var p = (this._config || {}).perf;
+    if ((p === "auto" || !p) && !lite && !this._perfProbed && window.requestAnimationFrame) {
+      this._perfProbed = true;
+      var self = this, n = 0, t0 = 0, prev = 0, worst = 0;
+      var tick = function (t) {
+        if (document.hidden) { self._perfProbed = false; return; }
+        if (prev) { worst += t - prev; }
+        prev = t; n++;
+        if (n < 75) return requestAnimationFrame(tick);
+        // mean frame time over ~75 frames; a 60 Hz device sits near 16.7 ms
+        if (worst / (n - 1) > 30) { self._perfSlow = true; self._applyPerf(); }
+      };
+      setTimeout(function () { requestAnimationFrame(tick); }, 4000);
+    }
   }
 
   // ---- rain overlay (config `rain`): see fccRainFx above ----
@@ -1219,7 +1252,7 @@ class FloorConsoleCard extends HTMLElement {
     this._rainLatch = false;
     this._rainWet = undefined;
     if (!on) { if (this._rainFx) { this._rainFx.applyWeather({ raining: false }); this._rainOn = false; } return; }
-    if (!this._rainFx) this._rainFx = fccRainFx(this, this._root.getElementById("rainCv"), this._root.getElementById("rainMist"));
+    if (!this._rainFx) { this._rainFx = fccRainFx(this, this._root.getElementById("rainCv"), this._root.getElementById("rainMist")); this._rainFx.setLite(this._perfLite()); }
     var all = this._rainFx.styles;
     if (rc.style && rc.style !== "random" && all.indexOf(rc.style) === -1)
       console.warn("[floor-console-card] Unknown rain style '" + rc.style + "'. Valid: " + all.join(", ") + ", random. Falling back to random.");
@@ -1515,7 +1548,7 @@ class FloorConsoleCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    if (!this._built) { this._build(); this._built = true; }
+    if (!this._built) { this._build(); this._built = true; this._applyPerf(); }
     if (this._themeName() !== this._config.theme && this._themeShown !== this._themeName()) { this._themeShown = this._themeName(); this._applyTheme(); }
     this._render();
     this._renderPanel();
@@ -3528,6 +3561,20 @@ class FloorConsoleCard extends HTMLElement {
 '@keyframes occOut{from{max-height:700px;opacity:1}to{max-height:0;opacity:0;margin-top:-6px;padding-top:0;padding-bottom:0;border-width:0}}' +
 '@media (prefers-reduced-motion:reduce){.occitem.enter,.occitem.leaving{animation-duration:.01s}}' +
 '.app.measuring .occitem{max-height:none!important;margin-top:0!important}' +
+// ---- perf: lite (see _perfLite). Only transform/opacity animate; nothing re-lays-out or repaints per frame ----
+'.app.lite .occitem.enter{animation:occInL .25s ease-out}' +
+'.app.lite .occitem.leaving{animation:occOutL .2s ease forwards}' +
+'@keyframes occInL{from{opacity:0;transform:translateY(-8px)}}@keyframes occOutL{to{opacity:0}}' +
+'.app.lite .visitorbtn{animation:none;position:relative}' +
+'.app.lite .visitorbtn::after{content:"";position:absolute;inset:-3px;border-radius:19px;border:2px solid var(--alert);opacity:0;pointer-events:none;animation:visitorRing 1.8s ease-out infinite}' +
+'@keyframes visitorRing{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(1.05)}}' +
+'.app.lite .fp-pres{animation:fpPresIn .3s ease-out}' +
+'.app.lite .fp-pin{transition:transform .15s}' +
+'.app.lite .fp-pin::after{animation:none;opacity:.8}' +
+'.app.lite .fp-exh::after,.app.lite .ricon.exh::after{display:none}' +
+'.app.lite .talkbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(20,16,12,.82)}' +
+'.app.lite .cam-ph{filter:none;opacity:.5}' +
+'.app.lite .occupancylist{-webkit-mask-image:none;mask-image:none}' +
 '.app.measuring .occupancybtn{padding-top:10px!important;padding-bottom:10px!important;border-width:1px!important}' +
 '.app.measuring .occcard .occupancybtn{border-left-width:0!important;border-right-width:0!important;border-bottom-width:0!important}' +
 '.app.measuring .occitem.leaving{max-height:0!important;margin-top:-6px!important;padding-top:0!important;padding-bottom:0!important;border-width:0!important}' +
