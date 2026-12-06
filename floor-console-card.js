@@ -1204,7 +1204,7 @@ return {applyWeather,setStyle,setLite,hold,resize:size,pause:stop,resume:start,s
 class FloorConsoleCard extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
-    if (this._root) { this._applyTheme(); this._fpMount(); this._rainSetup(); this._applyPerf(); }
+    if (this._root) { this._applyTheme(); this._fpMount(); this._rainSetup(); this._applyPerf(); this._vpTop = null; this._fitSoon(true); }
   }
 
   // ---- performance (config `perf`: "lite" | "full" | "auto") ----
@@ -1460,9 +1460,23 @@ class FloorConsoleCard extends HTMLElement {
     if (force !== true && this._fitSigLast === this._fitSig()) return;
     this._fitQ = requestAnimationFrame(function () { this._fitQ = 0; this._fit(); }.bind(this));
   }
+  // config `fit: viewport`: the card is as tall as the window below its own top edge (instead of whatever the dashboard view gives it:
+  // on a wide laptop screen the map then grows with the width and pushes the buttons off screen), so _fit shrinks the map to fit.
+  // It never makes the card taller than its content needs (the extra space just sits between the blocks, as on a phone).
+  _vfit() {
+    var cfg = this._config || {}, app = this._root && this._root.querySelector(".app");
+    if (!app) return;
+    var on = cfg.fit === "viewport" && cfg.layout !== "panel";
+    app.classList.toggle("vfit", on);
+    if (!on) { if (this.style.height) this.style.height = ""; return; }
+    if (this._vpTop == null) this._vpTop = this.getBoundingClientRect().top;
+    var h = Math.max(420, Math.floor(window.innerHeight - this._vpTop - 8)) + "px";
+    if (this.style.height !== h) this.style.height = h;
+  }
   _fit() {
     var app = this._root && this._root.querySelector(".app");
     if (!app) return;
+    this._vfit();
     if (window.ResizeObserver && this._fitEl !== app) {
       if (this._fitRO) this._fitRO.disconnect();
       this._fitRO = this._fitRO || new ResizeObserver(function () {
@@ -1600,6 +1614,9 @@ class FloorConsoleCard extends HTMLElement {
     this._idleFn = this._idleFn || this._idleReset.bind(this);
     ["pointerdown", "touchstart", "keydown"].forEach(function (ev) { this.addEventListener(ev, this._idleFn, { capture: true, passive: true }); }.bind(this));
     this._idleReset();
+    this._vfResize = this._vfResize || function () { this._vpTop = null; this._vfit(); }.bind(this);
+    window.addEventListener("resize", this._vfResize, { passive: true });
+    this._vpTop = null;
     this._hideHeader();
     if (this._rainFx && this._rainOn) this._rainFx.resume();
     // alert live views that came up while the card was off screen
@@ -1609,6 +1626,7 @@ class FloorConsoleCard extends HTMLElement {
   }
   disconnectedCallback() {
     if (this._rainFx) this._rainFx.pause();
+    if (this._vfResize) window.removeEventListener("resize", this._vfResize);
     if (this._fitRO) { this._fitRO.disconnect(); this._fitEl = null; }
     var hh = this._huiRoot && this._huiRoot.getElementById("fcc-hide-header");
     if (hh) hh.remove();
@@ -3655,6 +3673,7 @@ class FloorConsoleCard extends HTMLElement {
 '.app.measuring .occitem{max-height:none!important;margin-top:0!important}' +
 // ---- perf: lite (see _perfLite). Only transform/opacity animate; nothing re-lays-out or repaints per frame ----
 '.app.lite.settling{visibility:hidden}' +
+'.app.vfit{min-height:0}' +
 '.app.lite .occitem.enter{animation:occInL .25s ease-out}' +
 '.app.lite .occitem.leaving{animation:occOutL .2s ease forwards}' +
 '@keyframes occInL{from{opacity:0;transform:translateY(-8px)}}@keyframes occOutL{to{opacity:0}}' +
