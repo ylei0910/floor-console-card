@@ -1455,7 +1455,12 @@ class FloorConsoleCard extends HTMLElement {
     if (!app) return;
     if (window.ResizeObserver && this._fitEl !== app) {
       if (this._fitRO) this._fitRO.disconnect();
-      this._fitRO = this._fitRO || new ResizeObserver(function () { this._fitSoon(true); }.bind(this));
+      this._fitRO = this._fitRO || new ResizeObserver(function () {
+        // the observer reports once when it starts looking: that is not a resize, the fit that just ran is still right
+        var a = this._root && this._root.querySelector(".app");
+        if (a && this._fitDims === a.clientWidth + "x" + a.clientHeight) return;
+        this._fitSoon(true);
+      }.bind(this));
       this._fitRO.observe(app);
       this._fitEl = app;
     }
@@ -1489,16 +1494,18 @@ class FloorConsoleCard extends HTMLElement {
     // to its own page
     var alerts = !this._$("occWrap").hidden;
     if (alerts) app.classList.add("compact", "page-home");
-    var over = measure() - H;
+    var over = measure() - H, again = false;
     if (over > 0 && fpMap && fpMap.offsetHeight) {
       var natural = fpMap.offsetHeight, target = Math.max(140, natural - over);
       if (target < natural) {
         fpMap.style.height = target + "px";
         fpMap.style.width = (target * this._fp.ratio).toFixed(1) + "px";
+        again = true;
       }
     }
-    if (alerts) app.classList.remove("compact", "page-home");
-    over = measure() - H;
+    if (alerts) { app.classList.remove("compact", "page-home"); again = true; }
+    // nothing changed since the last measure (no alerts, map untouched): reuse it
+    if (again) over = measure() - H;
     if (over > 0) {
       // 1) hide the area button (+ clock in the panel layout)
       app.classList.add("compact");
@@ -1523,6 +1530,7 @@ class FloorConsoleCard extends HTMLElement {
     list.scrollTop = top;
     if (sbody && sbTop && sbody.scrollTop !== sbTop) sbody.scrollTop = sbTop;
     this._fitSigLast = this._fitSig();
+    this._fitDims = app.clientWidth + "x" + app.clientHeight;
     this._occMore();
   }
 
@@ -2050,6 +2058,7 @@ class FloorConsoleCard extends HTMLElement {
         '<i class="fp-d fp-d-fan"></i><i class="fp-d fp-d-ac"></i><i class="fp-d fp-d-media"></i><i class="fp-d fp-d-curtain"></i></button>';
     }).join("") + "</div>";
     this._presKey = null;
+    this._fpSt = null;
     if (this._hass) { this._fpRender(); this._renderPresence(); }
   }
   // live state: a room glows while any of its lights is on (`lights` maps a light
@@ -2058,6 +2067,10 @@ class FloorConsoleCard extends HTMLElement {
   _fpRender() {
     var fp = this._fp, map = this._$("fpMap");
     if (!fp) return;
+    // same hass object, theme and areas as the last draw: nothing to redraw (load calls this twice)
+    var sig = this._hass && this._hass.states;
+    if (sig && this._fpSt === sig && this._fpTheme === this._themeName() && this._fpAreas === this._AREAS) return;
+    this._fpSt = sig; this._fpTheme = this._themeName(); this._fpAreas = this._AREAS;
     var cfg = this._config.floorplan, lights = cfg.lights || {}, rooms = cfg.rooms || [], lit = {}, self = this;
     var areas = this._AREAS, svg = map.querySelector(".fp-svg");
     var dark = ((FCC_THEMES[this._themeName()] || {}).vars || {})["color-scheme"] === "dark";
@@ -3389,6 +3402,8 @@ class FloorConsoleCard extends HTMLElement {
   _occMore() {
     var list = this._$("occupancyList"), more = this._$("occMore");
     if (!list) return;
+    // nothing listed (the usual case, and every load): no layout reads
+    if (!list.children.length) { if (!more.hidden) more.hidden = true; return; }
     var bottom = list.scrollTop + list.clientHeight;
     var hasMore = list.scrollHeight - bottom > 2, hasTop = list.scrollTop > 2;
     var n = 0;
@@ -3641,6 +3656,7 @@ class FloorConsoleCard extends HTMLElement {
 // the floor plan is one SVG paint layer: every glow fade repaints all of it, including the blurred cast shadow, so lite
 // drops the blur (hard-edged shadow) and snaps the glow/dim/accent changes instead of fading them
 '.app.lite .fp .f-cast{filter:none}' +
+'.app.lite .fp-svg{shape-rendering:optimizeSpeed}' +
 '.app.lite .fp .f-dim,.app.lite .fp .f-glow,.app.lite .fp .f-accent,.app.lite .fp .f-div,.app.lite .fp .f-hit{transition:none}' +
 '.app.lite .fp-pin::after{animation:none;opacity:.8}' +
 '.app.lite .fp-exh::after,.app.lite .ricon.exh::after{display:none}' +
