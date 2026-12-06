@@ -1070,17 +1070,20 @@ function bokehDraw(){
    STYLE 4: Puddle ripples (new) — dark water surface seen from above
    ===================================================================== */
 const P={im:[],acc:0};
-function puddleInit(){P.im=[];P.acc=0;for(let k=Math.round(L3(6,14,26));k>0;k--)pImpact(R()*1.4)}
-function pImpact(age){if(P.im.length<80)P.im.push({x:R()*W,y:R()*H,age:age||0,R:9+Math.pow(R(),1.5)*28,life:1.1+R()*.7})}
-function puddleStep(dt){P.acc+=dt*L3(5,12,26);while(P.acc>=1){P.acc--;pImpact(0)}
+const pK=()=>lite?.5:1;   // lite: half the ripples
+function puddleInit(){P.im=[];P.acc=0;for(let k=Math.round(L3(6,14,26)*pK());k>0;k--)pImpact(R()*1.4)}
+function pImpact(age){if(P.im.length<(lite?28:80))P.im.push({x:R()*W,y:R()*H,age:age||0,R:9+Math.pow(R(),1.5)*28,life:1.1+R()*.7})}
+function puddleStep(dt){P.acc+=dt*L3(5,12,26)*pK();while(P.acc>=1){P.acc--;pImpact(0)}
   for(let k=P.im.length-1;k>=0;k--){const m=P.im[k];m.age+=dt;if(m.age>m.life+.4)P.im.splice(k,1)}}
 const PR=[1,.74,.5],PA=[.5,.34,.2];
 function puddleDraw(){
   // faint moving sheen so the overlay reads as a water surface
-  const sx=(T*12)%(W*2),gr=ctx.createLinearGradient(sx-W,0,sx-W+W*.9,H);
-  const sc=th.dark?th.hi:WHITE;
-  gr.addColorStop(0,rgba(sc,0));gr.addColorStop(.5,rgba(sc,th.dark?.05:.12));gr.addColorStop(1,rgba(sc,0));
-  ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  if(!lite){   // (a full-screen gradient fill every frame: skipped in lite)
+    const sx=(T*12)%(W*2),gr=ctx.createLinearGradient(sx-W,0,sx-W+W*.9,H);
+    const sc=th.dark?th.hi:WHITE;
+    gr.addColorStop(0,rgba(sc,0));gr.addColorStop(.5,rgba(sc,th.dark?.05:.12));gr.addColorStop(1,rgba(sc,0));
+    ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  }
   const hi=th.dark?th.hi:mix(th.info,BLACK,.1),sh=th.dark?[0,0,0]:WHITE;
   for(const m of P.im){
     // 3 wave trains: crest (light) with trough (shadow) just outside it, travelling at ~constant speed
@@ -1153,12 +1156,12 @@ function init(){
 }
 function loop(t){
   raf=requestAnimationFrame(loop);
-  if(lite&&t-lastDraw<38)return;   // lite: ~24 fps cap (accumulated dt keeps the motion speed right)
+  if(lite&&t-lastDraw<80)return;   // lite: ~12 fps cap (accumulated dt keeps the motion speed right)
   lastDraw=t;
   const dt=Math.max(0,Math.min((t-last)/1000,.05));last=t;   // rAF's timestamp can precede performance.now() at start: never step backwards
   stepAll(dt);drawFrame();
 }
-function setLite(f){f=!!f;if(f===lite)return;lite=f;if(th){size()}else if(on)size()}
+function setLite(f){f=!!f;if(f===lite)return;lite=f;if(lite)mode='puddle';if(th){size()}else if(on)size()}
 function start(){if(raf||rm||!on||held||document.hidden||!card.isConnected||!th)return;last=performance.now();raf=requestAnimationFrame(loop)}
 function stop(){if(raf)cancelAnimationFrame(raf);raf=0}
 let wxIn={raining:false,rate:3,wind:0,gust:0,humidity:70,temp:26,lux:20000};
@@ -1194,7 +1197,7 @@ function hold(f){f=!!f;if(f===held)return;held=f;
   cv.classList.toggle('on',on&&!held);mist.classList.toggle('on',on&&!held&&!!STY[mode].mist);
   clearTimeout(offTimer);
   if(held)offTimer=setTimeout(()=>{if(held)stop()},1500);else if(on)start()}
-function setStyle(name){if(!STY[name])return;mode=name;if(on&&th){init();start()}}
+function setStyle(name){if(!STY[name])return;mode=lite?'puddle':name;if(on&&th){init();start()}}   // lite: always the cheapest style
 document.addEventListener('visibilitychange',()=>{document.hidden?stop():start()});
 rmMq.addEventListener&&rmMq.addEventListener('change',e=>{rm=e.matches;stop();if(on){init();start()}});
 new ResizeObserver(()=>{if(card.clientWidth!==W||card.clientHeight!==H)size()}).observe(card);
@@ -1466,11 +1469,14 @@ class FloorConsoleCard extends HTMLElement {
   _vfit() {
     var cfg = this._config || {}, app = this._root && this._root.querySelector(".app");
     if (!app) return;
-    var on = cfg.fit === "viewport" && cfg.layout !== "panel";
+    // layout: panel always does this: its container has no fixed height, so left alone the card sizes itself to its own content
+    // (everything stacked at natural size) and the fit then has nothing to shrink, pushing the bottom buttons off the screen
+    var panel = cfg.layout === "panel", on = cfg.fit === "viewport" || panel;
     app.classList.toggle("vfit", on);
     if (!on) { if (this.style.height) this.style.height = ""; return; }
-    if (this._vpTop == null) this._vpTop = this.getBoundingClientRect().top;
-    var h = Math.max(420, Math.floor(window.innerHeight - this._vpTop - 8)) + "px";
+    // a panel's top edge changes while HA hides its toolbar: measure it every time; a dashboard view's is cached (scrolling moves it)
+    if (panel || this._vpTop == null) this._vpTop = this.getBoundingClientRect().top;
+    var h = Math.max(panel ? 300 : 420, Math.floor(window.innerHeight - this._vpTop - (panel ? 0 : 8))) + "px";
     if (this.style.height !== h) this.style.height = h;
   }
   _fit() {
@@ -3395,7 +3401,7 @@ class FloorConsoleCard extends HTMLElement {
       setTimeout(function () { app.classList.remove(inCls); }, 360);
       if (up) self._pgArm(); else clearTimeout(self._pgTimer);
       self._fitSoon(true);
-    }, 200);
+    }, app.classList.contains("lite") ? 0 : 200);
   }
 
   _occTidy() {
@@ -3673,6 +3679,13 @@ class FloorConsoleCard extends HTMLElement {
 '.app.measuring .occitem{max-height:none!important;margin-top:0!important}' +
 // ---- perf: lite (see _perfLite). Only transform/opacity animate; nothing re-lays-out or repaints per frame ----
 '.app.lite.settling{visibility:hidden}' +
+// lite = no motion: nothing slides, fades or pulses (only the camera spinner turns)
+'.app.lite *,.app.lite *::before,.app.lite *::after{transition:none!important}' +
+'.app.lite .swap-fwd,.app.lite .swap-back,.app.lite .occitem.enter,.app.lite .fp-pres,.app.lite .fp-prespick{animation:none!important}' +
+'.app.lite .occitem.leaving{animation:occOutL .01s forwards!important}' +
+'.app.lite.pg-out-alerts .mapchipwrap,.app.lite.pg-in-alerts .mapchipwrap,.app.lite.pg-out-alerts .occwrap,.app.lite.pg-out-home .panelhead,.app.lite.pg-out-home .radialzone,.app.lite.pg-out-home .pgchipwrap,.app.lite.pg-in-alerts .occwrap,.app.lite.pg-in-home .panelhead,.app.lite.pg-in-home .radialzone,.app.lite.pg-in-home .pgchipwrap{animation:none!important}' +
+'.app.lite .visitorbtn::after{animation:none!important;opacity:.55}' +
+'.app.lite .fp-exh::before,.app.lite .ricon.exh::before{animation:none!important;opacity:.6;transform:scale(.7)}' +
 '.app.vfit{min-height:0}' +
 '.app.lite .occitem.enter{animation:occInL .25s ease-out}' +
 '.app.lite .occitem.leaving{animation:occOutL .2s ease forwards}' +
