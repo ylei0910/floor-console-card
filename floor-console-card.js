@@ -1216,6 +1216,25 @@ class FloorConsoleCard extends HTMLElement {
     if (p === "full") return false;
     return (this._config || {}).layout === "panel" || !!this._perfSlow;
   }
+  // lite: don't paint the first frames. On load the page is laid out several times (HA's toolbar hides, the fit shrinks the map,
+  // fonts/icons arrive), and on a weak panel every step is a visible, laggy jump. Stay invisible (visibility only: no layer, no
+  // animation) until the size of the page and of the map has been the same for a few frames, or 1 s at most.
+  _settle() {
+    var app = this._root && this._root.querySelector(".app");
+    if (!app || !app.classList.contains("lite") || this._settled) return;
+    this._settled = true;
+    app.classList.add("settling");
+    var self = this, t0 = performance.now(), last = "", same = 0;
+    var tick = function () {
+      var m = self._root.getElementById("fpMap");
+      var sig = app.clientWidth + "x" + app.clientHeight + "|" + (m ? m.offsetWidth + "x" + m.offsetHeight : "") + "|" + app.scrollHeight;
+      same = sig === last ? same + 1 : 0; last = sig;
+      var el = performance.now() - t0;
+      if ((same >= 4 && el > 250) || el > 1000 || document.hidden) { app.classList.remove("settling"); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
   _applyPerf() {
     var app = this._root && this._root.querySelector(".app");
     var lite = this._perfLite();
@@ -1596,7 +1615,7 @@ class FloorConsoleCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    if (!this._built) { this._build(); this._built = true; this._applyPerf(); }
+    if (!this._built) { this._build(); this._built = true; this._applyPerf(); this._settle(); }
     if (this._themeName() !== this._config.theme && this._themeShown !== this._themeName()) { this._themeShown = this._themeName(); this._applyTheme(); }
     this._render();
     this._renderPanel();
@@ -3610,6 +3629,7 @@ class FloorConsoleCard extends HTMLElement {
 '@media (prefers-reduced-motion:reduce){.occitem.enter,.occitem.leaving{animation-duration:.01s}}' +
 '.app.measuring .occitem{max-height:none!important;margin-top:0!important}' +
 // ---- perf: lite (see _perfLite). Only transform/opacity animate; nothing re-lays-out or repaints per frame ----
+'.app.lite.settling{visibility:hidden}' +
 '.app.lite .occitem.enter{animation:occInL .25s ease-out}' +
 '.app.lite .occitem.leaving{animation:occOutL .2s ease forwards}' +
 '@keyframes occInL{from{opacity:0;transform:translateY(-8px)}}@keyframes occOutL{to{opacity:0}}' +
