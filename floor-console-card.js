@@ -3618,6 +3618,10 @@ class FloorConsoleCard extends HTMLElement {
 '@keyframes visitorRing{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(1.05)}}' +
 '.app.lite .fp-pres{animation:fpPresIn .3s ease-out}' +
 '.app.lite .fp-pin{transition:transform .15s}' +
+// the floor plan is one SVG paint layer: every glow fade repaints all of it, including the blurred cast shadow, so lite
+// drops the blur (hard-edged shadow) and snaps the glow/dim/accent changes instead of fading them
+'.app.lite .fp .f-cast{filter:none}' +
+'.app.lite .fp .f-dim,.app.lite .fp .f-glow,.app.lite .fp .f-accent,.app.lite .fp .f-div,.app.lite .fp .f-hit{transition:none}' +
 '.app.lite .fp-pin::after{animation:none;opacity:.8}' +
 '.app.lite .fp-exh::after,.app.lite .ricon.exh::after{display:none}' +
 '.app.lite .talkbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(20,16,12,.82)}' +
