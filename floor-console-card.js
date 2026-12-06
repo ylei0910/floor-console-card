@@ -1333,6 +1333,13 @@ class FloorConsoleCard extends HTMLElement {
     if (live) this._rainTipSince = true;
     if (sum >= 0.2 - 1e-6 || freshWet || t <= (this._rainUntil || 0)) this._rainUntil = Math.max(this._rainUntil || 0, t + 1200000);
   }
+  // intensity in mm/h from the rises of the total over the last 5 min (at least a 60 s span so one tip is not read as a downpour)
+  _rainRate(now) {
+    var tips = (this._rainTips || []).filter(function (x) { return now - x.t <= 300000; });
+    if (!tips.length) return 0;
+    var sum = tips.reduce(function (a, x) { return a + x.d; }, 0), span = Math.max(60000, Math.min(300000, now - tips[0].t));
+    return sum * 3600000 / span;
+  }
   // after a page load, replay the last 15 min of the total so a shower already under way is recognised right away
   _rainBackfill() {
     var rc = (this._config || {}).rain, h = this._hass;
@@ -1388,12 +1395,15 @@ class FloorConsoleCard extends HTMLElement {
       this._rainTips = (this._rainTips || []).filter(function (t) { return now - t.t <= 720000; });
       raining = now <= (this._rainUntil || 0);
       if (raining) {
-        clearTimeout(this._rainTimer);
-        this._rainTimer = setTimeout(this._rainUpdate.bind(this), this._rainUntil - now + 100);
+        clearTimeout(this._rainTimer);   // also wake up every 30 s so the smoothed intensity can fade between rises
+        this._rainTimer = setTimeout(this._rainUpdate.bind(this), Math.min(this._rainUntil - now + 100, 30000));
       }
       if (!this._rainBackfilled) this._rainBackfill();
     }
-    var w = { raining: raining, rate: num(rc.rate), wind: num(rc.wind), gust: num(rc.gust), humidity: num(rc.humidity), temp: num(rc.temperature), lux: num(rc.lux) };
+    // The station's rain_rate sensor only spikes for a few seconds after each rise and reads 0 in between, so with `total`
+    // set the intensity is the rise of the total over the last 5 min (mm/h) instead.
+    var rate = rc.total && raining ? this._rainRate(now) : num(rc.rate);
+    var w = { raining: raining, rate: rate, wind: num(rc.wind), gust: num(rc.gust), humidity: num(rc.humidity), temp: num(rc.temperature), lux: num(rc.lux) };
     // ignore sensor jitter: compare on coarse values so a ticking lux/wind reading doesn't re-run the effect
     var q = function (v, k) { return v === undefined ? "-" : Math.round(v * k); };
     var key = [w.raining, q(w.rate, 4), q(w.wind, 1), q(w.gust, 1), q(w.humidity, .5), q(w.temp, 1), w.lux === undefined ? "-" : Math.round(Math.log10(w.lux + 1) * 4)].join("|");
