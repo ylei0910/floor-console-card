@@ -2179,10 +2179,14 @@ class FloorConsoleCard extends HTMLElement {
   }
 
   // ---- energy panel (`floorplan.energy`) ----------------------------------
-  // Small panel in the map's bottom-left corner: solar, house load, grid, battery
-  // and the current tariff. Tapping it opens the Energy dashboard.
+  // Small panel in the map's bottom-left corner (`position: side`: a column right of
+  // the map): solar, house load, grid, battery and the current tariff. Tapping it
+  // opens the Energy dashboard, unless `path: false` (kiosks with no way back).
   _energyMount(map, en) {
+    var wrap = map.parentElement, side = !!en && en.position === "side";
     if (this._enSize) { this._enSize.disconnect(); this._enSize = null; }
+    if (this._enBox) { this._enBox.remove(); this._enBox = null; }
+    wrap.classList.toggle("en-side", side);
     if (!en) return;
     var self = this, box = document.createElement("button");
     var ic = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>"; };
@@ -2197,12 +2201,15 @@ class FloorConsoleCard extends HTMLElement {
       (en.price ? '<span class="en-price"><em></em><b></b></span>' : "");
     box.addEventListener("click", function (e) {
       e.stopPropagation();
+      if (en.path === false) return;
       history.pushState(null, "", en.path || "/energy");
       window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     });
-    map.appendChild(box);
+    box.classList.toggle("static", en.path === false);
+    this._enBox = box;
+    (side ? wrap : map).appendChild(box);
     // shrink with the map (`fit: viewport` on short screens) so it never grows over the rooms
-    if (window.ResizeObserver) {
+    if (!side && window.ResizeObserver) {
       this._enSize = new ResizeObserver(function () {
         if (map.clientWidth) box.style.transform = "scale(" + Math.min(1, map.clientWidth / 374).toFixed(3) + ")";
       });
@@ -2211,7 +2218,7 @@ class FloorConsoleCard extends HTMLElement {
     if (this._hass) self._energyRender(map, en);
   }
   _energyRender(map, en) {
-    var box = en && map.querySelector(".fp-en");
+    var box = en && this._enBox;
     if (!box || !this._hass) return;
     var states = this._hass.states, self = this;
     var num = function (id) { var st = states[id], v = st ? parseFloat(st.state) : NaN; return isFinite(v) ? v : null; };
@@ -3652,6 +3659,8 @@ class FloorConsoleCard extends HTMLElement {
 '.fp-pins{position:absolute;inset:0;z-index:1;pointer-events:none}' +
 '.fp-en{position:absolute;left:6px;bottom:6px;z-index:2;transform-origin:left bottom;display:grid;grid-template-columns:auto auto;column-gap:10px;row-gap:3px;margin:0;padding:7px 9px;text-align:left;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 90%,transparent);color:var(--fg);font-family:var(--font-body);font-size:11px;line-height:1.25;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
 '.fp-en span{display:flex;align-items:center;gap:4px;white-space:nowrap}.fp-en svg{width:13px;height:13px;flex:none;color:var(--accent)}.fp-en b{font-family:var(--font-mono);font-weight:500;font-size:11.5px}.fp-en small{color:var(--fg-dim);font-size:10px}' +
+'.fp-en.static{cursor:default}.radialzone.has-fp .fp.en-side{display:flex;align-items:center;justify-content:center;gap:6px}.fp.en-side .fp-map{margin:0;flex:0 1 auto;width:calc(100% - 98px)}' +
+'.fp.en-side .fp-en{position:static;flex:none;box-sizing:border-box;width:92px;grid-template-columns:1fr;row-gap:9px;padding:10px 8px}.fp.en-side .fp-en .en-price{flex-direction:column;align-items:flex-start;gap:2px;padding-top:7px}' +
 '.fp-en .en-price{grid-column:1/-1;justify-content:space-between;border-top:1px solid var(--line);padding-top:3px;color:var(--fg-dim)}.fp-en em{font-style:normal}.fp-en .peak em{color:var(--alert);font-weight:700}' +
 '.fp-pin{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg-dim);display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .15s,box-shadow .3s,border-color .3s}' +
 '.fp-map.pin-only .f-hit{pointer-events:none;cursor:default}.fp-pin::before{content:"";position:absolute;z-index:-1;inset:calc(-1 * var(--fp-tap,0px));border-radius:50%}' +
