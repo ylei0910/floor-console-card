@@ -278,6 +278,7 @@ var FCC_I18N = {
     "en_discharge": "放电",
     "en_peak": "峰时",
     "en_offpeak": "谷时",
+    "en_lowcarbon": "低碳",
     "power": "电源",
     "sleep": "睡眠模式",
     "tap_toggle": "点击切换",
@@ -457,6 +458,7 @@ var FCC_I18N = {
     "en_discharge": "dis",
     "en_peak": "Peak",
     "en_offpeak": "Off-peak",
+    "en_lowcarbon": "Low-carbon",
     "power": "Power",
     "sleep": "Sleep mode",
     "tap_toggle": "Tap to toggle",
@@ -2198,7 +2200,8 @@ class FloorConsoleCard extends HTMLElement {
       cell("load", '<path d="M4 11l8-7 8 7M6 10v10h12V10"/>') +
       cell("grid", '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>') +
       cell("soc", '<rect x="7" y="5" width="10" height="16" rx="2"/><path d="M10 2.5h4M10 17h4"/>') +
-      (en.price ? '<span class="en-price"><em></em><b></b></span>' : "");
+      (en.price ? '<span class="en-price"><em></em><b></b></span>' : "") +
+      (en.fossil && en.grid && en.load ? '<span class="en-clean" hidden><small></small><i><u></u></i><b></b></span>' : "");
     box.addEventListener("click", function (e) {
       e.stopPropagation();
       if (en.path === false) return;
@@ -2236,6 +2239,19 @@ class FloorConsoleCard extends HTMLElement {
     var g = watts(en.grid), bp = watts(en.battery), soc = num(en.soc);
     put("grid", kw(g), g === null || Math.abs(g) < 50 ? "kW" : self._t(g > 0 ? "en_buy" : "en_sell"));
     put("soc", soc === null ? "–" : Math.round(soc) + "%", bp === null || Math.abs(bp) < 50 ? "" : self._t(bp > 0 ? "en_discharge" : "en_charge"));
+    // low-carbon share of the house load right now: only the fossil part of what comes
+    // from the grid counts against it (solar and battery count as low-carbon)
+    var clean = box.querySelector(".en-clean");
+    if (clean) {
+      var fossil = num(en.fossil), load = watts(en.load), ok = fossil !== null && g !== null && load > 0;
+      clean.hidden = !ok;
+      if (ok) {
+        var pct = Math.round(100 - Math.min(1, Math.max(0, g) / load) * Math.min(100, Math.max(0, fossil)));
+        clean.querySelector("small").textContent = self._t("en_lowcarbon");
+        clean.querySelector("u").style.width = pct + "%";
+        clean.querySelector("b").textContent = pct + "%";
+      }
+    }
     var price = box.querySelector(".en-price");
     if (price) {
       var v = num(en.price), peak = v !== null && en.peak_from != null && v >= en.peak_from;
@@ -3661,6 +3677,8 @@ class FloorConsoleCard extends HTMLElement {
 '.fp-en span{display:flex;align-items:center;gap:4px;white-space:nowrap}.fp-en svg{width:13px;height:13px;flex:none;color:var(--accent)}.fp-en b{font-family:var(--font-mono);font-weight:500;font-size:11.5px}.fp-en small{color:var(--fg-dim);font-size:10px}' +
 '.fp-en.static{cursor:default}.radialzone.has-fp .fp.en-side{display:flex;align-items:center;justify-content:center;gap:6px}.fp.en-side .fp-map{margin:0;flex:0 1 auto;width:calc(100% - 98px)}' +
 '.fp.en-side .fp-en{position:static;flex:none;box-sizing:border-box;width:92px;grid-template-columns:1fr;row-gap:9px;padding:10px 8px}.fp.en-side .fp-en .en-price{gap:2px;padding-top:7px}' +
+'.fp-en .en-clean{grid-column:1/-1;gap:5px}.fp-en .en-clean[hidden]{display:none}.fp-en .en-clean i{flex:1;min-width:20px;height:3px;border-radius:2px;background:var(--line);overflow:hidden}.fp-en .en-clean u{display:block;height:100%;background:var(--accent)}' +
+'.fp.en-side .fp-en .en-clean{flex-wrap:wrap;justify-content:space-between;row-gap:4px}.fp.en-side .fp-en .en-clean i{order:3;flex-basis:100%}' +
 '.fp-en .en-price{grid-column:1/-1;justify-content:space-between;border-top:1px solid var(--line);padding-top:3px;color:var(--fg-dim)}.fp-en em{font-style:normal}.fp-en .peak em{color:var(--alert);font-weight:700}' +
 '.fp-pin{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg-dim);display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .15s,box-shadow .3s,border-color .3s}' +
 '.fp-map.pin-only .f-hit{pointer-events:none;cursor:default}.fp-pin::before{content:"";position:absolute;z-index:-1;inset:calc(-1 * var(--fp-tap,0px));border-radius:50%}' +

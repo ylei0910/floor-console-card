@@ -161,7 +161,7 @@ Other keys: `site`, `verge`, `paving` (ground polygons), `slab`, `slab_edges`, `
 
 ### Energy panel
 
-`floorplan.energy` puts a small live panel in the map's bottom-left corner; tapping it opens the Energy dashboard. Leave out any entry you don't have. Grid power is positive when importing, battery power positive when discharging (W or kW). `peak_from` marks the price as peak at or above that value. `position: side` puts the panel in a column right of the map instead (the map gets narrower). `path: false` makes it display only, for wall panels with no way back from the Energy dashboard.
+`floorplan.energy` puts a small live panel in the map's bottom-left corner; tapping it opens the Energy dashboard. Leave out any entry you don't have. Grid power is positive when importing, battery power positive when discharging (W or kW). `peak_from` marks the price as peak at or above that value. `fossil` (grid fossil fuel %, e.g. from Electricity Maps; needs `grid` and `load`) adds a thin line with the low-carbon share of the house load right now, counting solar and battery as low-carbon. `position: side` puts the panel in a column right of the map instead (the map gets narrower). `path: false` makes it display only, for wall panels with no way back from the Energy dashboard.
 
 ```yaml
 floorplan:
@@ -173,6 +173,7 @@ floorplan:
     soc: sensor.battery_soc
     price: sensor.electricity_price
     peak_from: 0.30
+    fossil: sensor.grid_fossil_fuel_percentage
     currency: "RM"
     path: /energy
 ```
