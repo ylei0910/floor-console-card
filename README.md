@@ -159,6 +159,24 @@ floorplan:
 
 Other keys: `site`, `verge`, `paving` (ground polygons), `slab`, `slab_edges`, `posts`, `shadow`, `walls` (`{points, height, thickness, layer, closed}`; `mitre: true` joins a polyline's corners at any angle, e.g. a site wall that carries on from the house walls), `ground_walls` (same), `open` (wall lines left open), `dividers`, `dashed`, `furniture` (`{points: [x0,y0,x1,y1], height}`), room `floor` (`room`, `wet`, `wood`, `terrace`, `court`, `stair`), room `stairs` (`{y: [y0,y1], runs: [[from, to, treads, shade, shade], ...]}`), room `visible` and `patches` (a room without `area` is drawn faded and hatched and can't be tapped, e.g. a stair that belongs to another floor), `storey: 0` for a single-level plan, and `icons` (`{area_id: [x, y]}`) to pin an icon. A room's floor glows in the colour of its white lights (colour-temperature and on/off lights, RGB lights set to white; HA's `rgb_color` / colour temperature) and dims with their brightness, while RGB lights in a colour mode add a soft coloured edge along the room's walls (a strip on its own also tints the floor faintly); on/off lights, which report no colour, use `default_light` (Kelvin or `[r, g, b]`, default `4500` soft neutral white), and `light_colours: {light.x: 3000}` sets one light's colour. In light themes near-white light is nudged slightly off white so the glow still shows. `dim_unlit: 0.2` (0 to 0.7, default off) darkens indoor rooms with no light on by day so the lit ones stand out; outdoor areas (`ground` rooms, `terrace`, `court`) and the dark themes are never dimmed. Colours come from `fp-*` theme variables (`fp-room`, `fp-wall`, `fp-glow`, `fp-fan`, ...), overridable in `theme_vars`.
 
+### Energy panel
+
+`floorplan.energy` puts a small live panel in the map's bottom-left corner; tapping it opens the Energy dashboard. Leave out any entry you don't have. Grid power is positive when importing, battery power positive when discharging (W or kW). `peak_from` marks the price as peak at or above that value.
+
+```yaml
+floorplan:
+  energy:
+    solar: sensor.solar_power
+    load: sensor.house_power
+    grid: sensor.grid_power
+    battery: sensor.battery_power
+    soc: sensor.battery_soc
+    price: sensor.electricity_price
+    peak_from: 0.30
+    currency: "RM"
+    path: /energy
+```
+
 ## Notes
 
 - Camera sheets use `custom:webrtc-camera` streams named after the camera entity.

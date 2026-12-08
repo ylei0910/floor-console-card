@@ -271,6 +271,13 @@ var FCC_I18N = {
     "hint_pick": "点击选择房间",
     "area_btn": "区域",
     "all_areas": "全部区域",
+    "en_open": "能源面板",
+    "en_buy": "买入",
+    "en_sell": "卖出",
+    "en_charge": "充电",
+    "en_discharge": "放电",
+    "en_peak": "峰时",
+    "en_offpeak": "谷时",
     "power": "电源",
     "sleep": "睡眠模式",
     "tap_toggle": "点击切换",
@@ -443,6 +450,13 @@ var FCC_I18N = {
     "hint_pick": "Tap to pick a room",
     "area_btn": "Areas",
     "all_areas": "All areas",
+    "en_open": "Energy dashboard",
+    "en_buy": "buy",
+    "en_sell": "sell",
+    "en_charge": "chg",
+    "en_discharge": "dis",
+    "en_peak": "Peak",
+    "en_offpeak": "Off-peak",
     "power": "Power",
     "sleep": "Sleep mode",
     "tap_toggle": "Tap to toggle",
@@ -2091,6 +2105,7 @@ class FloorConsoleCard extends HTMLElement {
       return '<button class="fp-pin" data-area="' + p.area + '" style="left:' + (p.x * 100).toFixed(2) + '%;top:' + (p.y * 100).toFixed(2) + '%"><span class="fp-ic"></span><i class="fp-exh"></i>' +
         '<i class="fp-d fp-d-fan"></i><i class="fp-d fp-d-ac"></i><i class="fp-d fp-d-media"></i><i class="fp-d fp-d-curtain"></i></button>';
     }).join("") + "</div>";
+    this._energyMount(map, fp.energy);
     this._presKey = null;
     this._fpSt = null;
     if (this._hass) { this._fpRender(); this._renderPresence(); }
@@ -2160,6 +2175,67 @@ class FloorConsoleCard extends HTMLElement {
       d.classList.toggle("off", (d.getAttribute("data-rooms") || "").split(" ").some(function (id) { return lit[id] && lit[id].accent.w; }));
     });
     if (svg && cfg.gate) svg.classList.toggle("gate-open", this._isOn(cfg.gate.entity));
+    this._energyRender(map, cfg.energy);
+  }
+
+  // ---- energy panel (`floorplan.energy`) ----------------------------------
+  // Small panel in the map's bottom-left corner: solar, house load, grid, battery
+  // and the current tariff. Tapping it opens the Energy dashboard.
+  _energyMount(map, en) {
+    if (this._enSize) { this._enSize.disconnect(); this._enSize = null; }
+    if (!en) return;
+    var self = this, box = document.createElement("button");
+    var ic = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>"; };
+    var cell = function (k, d) { return en[k] ? '<span class="en-' + k + '">' + ic(d) + "<b></b><small></small></span>" : ""; };
+    box.className = "fp-en";
+    box.setAttribute("aria-label", this._t("en_open"));
+    box.innerHTML =
+      cell("solar", '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>') +
+      cell("load", '<path d="M4 11l8-7 8 7M6 10v10h12V10"/>') +
+      cell("grid", '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>') +
+      cell("soc", '<rect x="7" y="5" width="10" height="16" rx="2"/><path d="M10 2.5h4M10 17h4"/>') +
+      (en.price ? '<span class="en-price"><em></em><b></b></span>' : "");
+    box.addEventListener("click", function (e) {
+      e.stopPropagation();
+      history.pushState(null, "", en.path || "/energy");
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+    });
+    map.appendChild(box);
+    // shrink with the map (`fit: viewport` on short screens) so it never grows over the rooms
+    if (window.ResizeObserver) {
+      this._enSize = new ResizeObserver(function () {
+        if (map.clientWidth) box.style.transform = "scale(" + Math.min(1, map.clientWidth / 374).toFixed(3) + ")";
+      });
+      this._enSize.observe(map);
+    }
+    if (this._hass) self._energyRender(map, en);
+  }
+  _energyRender(map, en) {
+    var box = en && map.querySelector(".fp-en");
+    if (!box || !this._hass) return;
+    var states = this._hass.states, self = this;
+    var num = function (id) { var st = states[id], v = st ? parseFloat(st.state) : NaN; return isFinite(v) ? v : null; };
+    var watts = function (id) { var v = num(id); return v === null ? null : /^kW$/i.test((states[id].attributes || {}).unit_of_measurement || "") ? v * 1000 : v; };
+    var put = function (k, value, note) {
+      var el = box.querySelector(".en-" + k);
+      if (!el) return;
+      el.querySelector("b").textContent = value;
+      el.querySelector("small").textContent = note;
+    };
+    var kw = function (w) { return w === null ? "–" : (Math.abs(w) / 1000).toFixed(1); };
+    put("solar", kw(watts(en.solar)), "kW");
+    put("load", kw(watts(en.load)), "kW");
+    // grid: positive = importing. battery: positive = discharging.
+    var g = watts(en.grid), bp = watts(en.battery), soc = num(en.soc);
+    put("grid", kw(g), g === null || Math.abs(g) < 50 ? "kW" : self._t(g > 0 ? "en_buy" : "en_sell"));
+    put("soc", soc === null ? "–" : Math.round(soc) + "%", bp === null || Math.abs(bp) < 50 ? "" : self._t(bp > 0 ? "en_discharge" : "en_charge"));
+    var price = box.querySelector(".en-price");
+    if (price) {
+      var v = num(en.price), peak = v !== null && en.peak_from != null && v >= en.peak_from;
+      price.classList.toggle("peak", peak);
+      price.querySelector("em").textContent = v === null || en.peak_from == null ? "" : self._t(peak ? "en_peak" : "en_offpeak");
+      price.querySelector("b").textContent = v === null ? "–" : (en.currency || "") + v.toFixed(2);
+    }
   }
   _areaStatus(a) {
     var onRows = a.rows.filter(function (r) { return this._isOn(r.entity); }.bind(this));
@@ -3574,6 +3650,9 @@ class FloorConsoleCard extends HTMLElement {
 '.fp .f-na{opacity:.4}.fp .f-hl{stroke:var(--fp-line);stroke-width:2.5}' +
 '.fp .f-hit{fill:transparent;cursor:pointer;transition:fill .2s}.fp .f-hit:active{fill:color-mix(in srgb,var(--accent) 18%,transparent)}' +
 '.fp-pins{position:absolute;inset:0;z-index:1;pointer-events:none}' +
+'.fp-en{position:absolute;left:6px;bottom:6px;z-index:2;transform-origin:left bottom;display:grid;grid-template-columns:auto auto;column-gap:10px;row-gap:3px;margin:0;padding:7px 9px;text-align:left;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 90%,transparent);color:var(--fg);font-family:var(--font-body);font-size:11px;line-height:1.25;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+'.fp-en span{display:flex;align-items:center;gap:4px;white-space:nowrap}.fp-en svg{width:13px;height:13px;flex:none;color:var(--accent)}.fp-en b{font-family:var(--font-mono);font-weight:500;font-size:11.5px}.fp-en small{color:var(--fg-dim);font-size:10px}' +
+'.fp-en .en-price{grid-column:1/-1;justify-content:space-between;border-top:1px solid var(--line);padding-top:3px;color:var(--fg-dim)}.fp-en em{font-style:normal}.fp-en .peak em{color:var(--alert);font-weight:700}' +
 '.fp-pin{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg-dim);display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,.18);transition:transform .15s,box-shadow .3s,border-color .3s}' +
 '.fp-map.pin-only .f-hit{pointer-events:none;cursor:default}.fp-pin::before{content:"";position:absolute;z-index:-1;inset:calc(-1 * var(--fp-tap,0px));border-radius:50%}' +
 '.fp-pres{position:absolute;z-index:2;transform:translate(-50%,-100%);margin-top:-19px;min-width:30px;height:22px;padding:0 7px;border-radius:11px;border:1.5px solid var(--fp-pres,#7cc0f0);background:var(--surface);color:var(--fp-pres,#7cc0f0);display:flex;align-items:center;justify-content:center;gap:3px;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,.3);animation:fpPresIn .3s ease-out,fpPresBob 1.8s ease-in-out .3s infinite}' +
