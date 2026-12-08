@@ -2244,6 +2244,16 @@ class FloorConsoleCard extends HTMLElement {
       }
     }
     put("soc", soc === null ? "–" : Math.round(soc) + "%", bp === null || Math.abs(bp) < 50 ? "" : self._t(bp > 0 ? "en_discharge" : "en_charge"));
+    // battery icon fill in quarters; full only above 90%
+    var batt = box.querySelector(".en-soc svg");
+    if (batt) {
+      var quarters = soc === null ? 0 : soc > 90 ? 4 : soc >= 63 ? 3 : soc >= 38 ? 2 : soc >= 10 ? 1 : 0, h = 11 * quarters / 4;
+      if (batt.dataset.q !== String(quarters)) {
+        batt.dataset.q = quarters;
+        batt.innerHTML = '<rect x="7" y="5" width="10" height="16" rx="2"/><path d="M10 2.5h4"/>' +
+          (h ? '<rect x="9.5" y="' + (18.5 - h) + '" width="5" height="' + h + '" fill="currentColor" stroke="none"/>' : "");
+      }
+    }
     // low-carbon share of the house load right now: only the fossil part of what comes
     // from the grid counts against it (solar and battery count as low-carbon); a draw
     // under 50 W is the inverter's idle trickle and counts as none
