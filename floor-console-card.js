@@ -272,8 +272,6 @@ var FCC_I18N = {
     "area_btn": "区域",
     "all_areas": "全部区域",
     "en_open": "能源面板",
-    "en_buy": "买入",
-    "en_sell": "卖出",
     "en_charge": "充电",
     "en_discharge": "放电",
     "en_peak": "峰时",
@@ -452,8 +450,6 @@ var FCC_I18N = {
     "area_btn": "Areas",
     "all_areas": "All areas",
     "en_open": "Energy dashboard",
-    "en_buy": "buy",
-    "en_sell": "sell",
     "en_charge": "chg",
     "en_discharge": "dis",
     "en_peak": "Peak",
@@ -2237,16 +2233,26 @@ class FloorConsoleCard extends HTMLElement {
     put("load", kw(watts(en.load)), "kW");
     // grid: positive = importing. battery: positive = discharging.
     var g = watts(en.grid), bp = watts(en.battery), soc = num(en.soc);
-    put("grid", kw(g), g === null || Math.abs(g) < 50 ? "kW" : self._t(g > 0 ? "en_buy" : "en_sell"));
+    put("grid", kw(g), "kW");
+    // the grid icon turns into a dollar sign while exporting
+    var gridCell = box.querySelector(".en-grid");
+    if (gridCell) {
+      var sell = g !== null && g <= -50;
+      if (sell !== gridCell.classList.contains("sell")) {
+        gridCell.classList.toggle("sell", sell);
+        gridCell.querySelector("svg").innerHTML = sell ? '<path d="M12 2v20M17 5.5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>' : '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>';
+      }
+    }
     put("soc", soc === null ? "–" : Math.round(soc) + "%", bp === null || Math.abs(bp) < 50 ? "" : self._t(bp > 0 ? "en_discharge" : "en_charge"));
     // low-carbon share of the house load right now: only the fossil part of what comes
-    // from the grid counts against it (solar and battery count as low-carbon)
+    // from the grid counts against it (solar and battery count as low-carbon); a draw
+    // under 50 W is the inverter's idle trickle and counts as none
     var clean = box.querySelector(".en-clean");
     if (clean) {
       var fossil = num(en.fossil), load = watts(en.load), ok = fossil !== null && g !== null && load > 0;
       clean.hidden = !ok;
       if (ok) {
-        var pct = Math.round(100 - Math.min(1, Math.max(0, g) / load) * Math.min(100, Math.max(0, fossil)));
+        var pct = Math.round(100 - Math.min(1, (g < 50 ? 0 : g) / load) * Math.min(100, Math.max(0, fossil)));
         clean.querySelector("small").textContent = self._t("en_lowcarbon");
         clean.querySelector("u").style.width = pct + "%";
         clean.querySelector("b").textContent = pct + "%";
