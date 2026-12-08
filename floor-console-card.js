@@ -2509,7 +2509,8 @@ class FloorConsoleCard extends HTMLElement {
     m.style.right = Math.max(8, window.innerWidth - r.right) + "px";
     m.style.bottom = Math.max(8, window.innerHeight - r.top + 4) + "px";
     this._root.appendChild(m);
-    var close = function (e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener("pointerdown", close, true); } };
+    // composedPath, not e.target: at document level the target is retargeted to the card itself
+    var close = function (e) { if (e.composedPath().indexOf(m) === -1) { m.remove(); document.removeEventListener("pointerdown", close, true); } };
     setTimeout(function () { document.addEventListener("pointerdown", close, true); }, 0);
   }
 
