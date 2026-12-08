@@ -2234,13 +2234,17 @@ class FloorConsoleCard extends HTMLElement {
     // grid: positive = importing. battery: positive = discharging.
     var g = watts(en.grid), bp = watts(en.battery), soc = num(en.soc);
     put("grid", kw(g), "kW");
-    // the grid icon turns into a dollar sign while exporting
+    // grid icon: power tower while buying, dollar sign while exporting, lightning when idle
     var gridCell = box.querySelector(".en-grid");
     if (gridCell) {
-      var sell = g !== null && g <= -50;
-      if (sell !== gridCell.classList.contains("sell")) {
-        gridCell.classList.toggle("sell", sell);
-        gridCell.querySelector("svg").innerHTML = sell ? '<path d="M12 2v20M17 5.5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>' : '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>';
+      var mode = g === null || Math.abs(g) < 50 ? "idle" : g > 0 ? "buy" : "sell";
+      if ((gridCell.dataset.mode || "idle") !== mode) {
+        gridCell.dataset.mode = mode;
+        gridCell.querySelector("svg").innerHTML = {
+          idle: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+          buy: '<path d="M7 22l4-19h2l4 19M5 8h14M9 12.5l7 6M15 12.5l-7 6"/>',
+          sell: '<path d="M12 2v20M17 5.5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'
+        }[mode];
       }
     }
     put("soc", soc === null ? "–" : Math.round(soc) + "%", bp === null || Math.abs(bp) < 50 ? "" : self._t(bp > 0 ? "en_discharge" : "en_charge"));
