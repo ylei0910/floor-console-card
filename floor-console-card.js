@@ -169,6 +169,7 @@ var FCC_I18N = {
     "on": "开启",
     "off": "关闭",
     "gate_on": "已开启",
+    "lock_locked": "已上锁", "lock_unlocked": "未上锁", "lock_locking": "上锁中…", "lock_unlocking": "开锁中…", "lock_jammed": "卡住了", "lock_open": "门开着", "lock_btn": "上锁", "lock_title": "门锁", "lock_recent": "最近动态", "lock_unavailable": "离线", "lock_door_open": "门未关", "lock_known": "{who} {how}开锁 {at}", "lock_unknown": "未识别的{how}{id}开锁 {at}", "lock_temp": "临时密码开锁 {at}", "lock_by_fingerprint": "指纹", "lock_by_password": "密码", "lock_date": "{m}月{d}日",
     "gate_off": "已关闭",
     "gate_btn_on": "关闭",
     "gate_confirm": "再点确认开启",
@@ -347,6 +348,7 @@ var FCC_I18N = {
     "on": "On",
     "off": "Off",
     "gate_on": "Open",
+    "lock_locked": "Locked", "lock_unlocked": "Unlocked", "lock_locking": "Locking…", "lock_unlocking": "Unlocking…", "lock_jammed": "Jammed", "lock_open": "Open", "lock_btn": "Lock", "lock_title": "Door lock", "lock_recent": "Recent activity", "lock_unavailable": "Offline", "lock_door_open": "Door ajar", "lock_known": "{who} · {how} {at}", "lock_unknown": "Unrecognised {how} {id} {at}", "lock_temp": "Temporary password {at}", "lock_by_fingerprint": "fingerprint", "lock_by_password": "password", "lock_date": "{m}/{d}",
     "gate_off": "Closed",
     "gate_btn_on": "Close",
     "gate_confirm": "Tap again to open",
@@ -1690,6 +1692,88 @@ class FloorConsoleCard extends HTMLElement {
     if (entity_id.indexOf("vacuum.") === 0) return st.state === "cleaning" || st.state === "returning";
     return st.state === "on" || st.state === "open" || st.state === "opening";
   }
+  _lockState(entity_id) {
+    var st = this._hass.states[entity_id];
+    return st ? st.state : "unavailable";
+  }
+  // Lock detail sheet (lock-only: a 上锁 button when it is not locked, never an unlock) with the lock's recent activity.
+  // Config on the lock entity: last_unlock (sensor), events: [{ entity, label, alarm? }] (event entities, state = time of the last event).
+  _openLockSheet(entity_id) {
+    var o = (((this._config || {}).entities || {})[entity_id]) || {}, area = this._lastArea;
+    this._openSheet({ name: o.name || this._t("lock_title"), icon: "i-lock", status: "", rows: [], back: area ? function () { this._openAreaSheet(area); }.bind(this) : false });
+    this._lockSheet = entity_id;
+    this._lockHtml = null;
+    this._fillLockSheet();
+  }
+  _fillLockSheet() {
+    var id = this._lockSheet, h = this._hass, self = this, t = this._t.bind(this);
+    var o = (((this._config || {}).entities || {})[id]) || {}, ls = this._lockState(id);
+    var fmt = function (ms) {
+      var d = new Date(ms), n = new Date();
+      var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+      return d.toDateString() === n.toDateString() ? hm : t("lock_date", { m: d.getMonth() + 1, d: d.getDate() }) + " " + hm;
+    };
+    var items = [];
+    (o.events || []).forEach(function (ev) {
+      var st = h.states[ev.entity], ms = st ? Date.parse(st.state) : NaN;
+      if (!isNaN(ms)) items.push({ label: ev.label, ms: ms, alarm: !!ev.alarm });
+    });
+    items.sort(function (a, b) { return b.ms - a.ms; });
+    var last = o.last_unlock && h.states[o.last_unlock] && ["unknown", "unavailable"].indexOf(h.states[o.last_unlock].state) === -1 ? this._lockLast(o, h.states[o.last_unlock].state, true) : null;
+    var html = "";
+    var canLock = ["unlocked", "open", "jammed"].indexOf(ls) !== -1;
+    html += '<div class="lk-head' + (ls === "locked" ? "" : " unlk") + '"><span class="lk-ico">' + this._icon(ls === "locked" ? "i-lock" : "i-unlock") + '</span><b>' + (t("lock_" + ls) === "lock_" + ls ? ls : t("lock_" + ls)) + '</b>' +
+      (canLock ? '<button class="lock-btn" id="lkBtn">' + t("lock_btn") + '</button>' : "") + '</div>';
+    if (last) html += '<div class="lk-row' + (last.unknown ? " alarm" : "") + '"><span>' + last.text + '</span></div>';
+    if (items.length) html += '<div class="row-section-label">' + t("lock_recent") + '</div>' + items.map(function (i) {
+      return '<div class="lk-row' + (i.alarm ? " alarm" : "") + '"><span>' + i.label + '</span><small>' + fmt(i.ms) + '</small></div>';
+    }).join("");
+    if (html === this._lockHtml) return;
+    this._lockHtml = html;
+    var body = this._$("sheetBody");
+    body.innerHTML = html;
+    var b = body.querySelector("#lkBtn");
+    if (b) b.addEventListener("click", function () { self._svc("lock", "lock", id); });
+    this._$("sheetSub").textContent = "";
+  }
+
+  // "who + how + when" from the Last Unlock sensor text: "Sam (password 2) 17:43:23" / "unknown (password 2) ..." / "temporary password 17:43:23".
+  // The text has the time of day only, so another day shows the date of the sensor's last update instead of the time.
+  _lockLast(o, lu, full) {
+    if (!lu) return null;
+    var h = this._hass, t = this._t.bind(this);
+    var m = /^(.*?)\s*\((fingerprint|password)\s*(\d+)\)\s*(\d\d:\d\d)(?::\d\d)?$/.exec(lu), tm = /^temporary password\s*(\d\d:\d\d)/.exec(lu);
+    var hhmm = m ? m[4] : tm ? tm[1] : "", unk = false, who, text;
+    var when = new Date(h.states[o.last_unlock].last_changed), now = new Date();
+    var at = hhmm && (isNaN(when) || when.toDateString() === now.toDateString()) ? hhmm : isNaN(when) ? hhmm : t("lock_date", { m: when.getMonth() + 1, d: when.getDate() }) + (full && hhmm ? " " + hhmm : "");
+    if (m) {
+      var how = t("lock_by_" + m[2]);
+      unk = m[1] === "unknown" || !m[1];
+      text = unk ? t("lock_unknown", { how: how, id: m[3], at: at }) : t("lock_known", { who: m[1], how: how, at: at });
+    } else if (tm) text = t("lock_temp", { at: at });
+    else text = lu;
+    return { text: text, unknown: unk };
+  }
+  _lockUnknown(entity_id) {
+    var o = (((this._config || {}).entities || {})[entity_id]) || {}, st = o.last_unlock && this._hass.states[o.last_unlock];
+    var r = st && this._lockState(entity_id) !== "locked" && this._lockLast(o, st.state === "unavailable" || st.state === "unknown" ? "" : st.state);
+    return !!(r && r.unknown);
+  }
+  // status line: state, then (from the entity's config: last_unlock / door sensor ids) who unlocked last and when, door closed / open
+  _lockText(state, entity_id) {
+    var k = "lock_" + state, t = this._t(k);
+    // locked / unlocked are shown by the icon (and the 上锁 button); only the other states get a word
+    var parts = state === "locked" || state === "unlocked" ? [] : [t === k ? state : t];
+    var o = (((this._config || {}).entities || {})[entity_id]) || {}, h = this._hass;
+    var sv = function (id) { var e = id && h.states[id]; return e && e.state !== "unavailable" && e.state !== "unknown" ? e.state : ""; };
+    var door = sv(o.door);
+    if (door === "open") parts.push(this._t("lock_door_open"));
+    var lu = sv(o.last_unlock);
+    // who unlocked only matters while it is not locked
+    var ul = state === "locked" ? null : this._lockLast(o, lu);
+    if (ul) parts.push(ul.text);
+    return parts.join(" · ");
+  }
   // status text under a pulled-out device tile (vacuums report their real state)
   _devStatus(entity_id) {
     var st = this._hass.states[entity_id];
@@ -1936,7 +2020,7 @@ class FloorConsoleCard extends HTMLElement {
   _autoRows(ids, cfg, prefixes) {
     var h = this._hass, ents = cfg.entities || {}, self = this;
     var gauze = new RegExp(cfg.gauze || "sha_lian|纱帘|sheer", "i");
-    var rank = { light: 0, fan: 1, climate: 2, media_player: 3, cover: 4, camera: 5 };
+    var rank = { lock: -1, light: 0, fan: 1, climate: 2, media_player: 3, cover: 4, camera: 5 };
     var seen = {};
     var list = ids.filter(function (id) { if (seen[id]) return false; seen[id] = true; return true; });
     var fullOf = function (id) { var o = ents[id] || {}; return o.name || self._cleanName(h.states[id].attributes.friendly_name || id); };
@@ -1973,6 +2057,7 @@ class FloorConsoleCard extends HTMLElement {
         return;
       }
       if (o.gate) { rows.push({ icon: o.icon || "i-gate", label: nameOf(id), gate: true, entity: id, cam: o.cam, trigger: o.trigger }); return; }
+      if (d === "lock") { rows.push({ icon: o.icon || "i-door", label: o.label || nameOf(id), lock: true, entity: id }); return; }
       if (d === "camera") { rows.push({ icon: "i-cctv", label: nameOf(id), sub: self._t("tap_view"), camera: id }); return; }
       // exhaust fan (a switch): breathing rings drawn inwards while it runs
       if (o.kind === "exhaust") { rows.push({ icon: o.icon || "i-exhaust", exhaust: true, section: o.section, label: o.label || nameOf(id), fullLabel: fullOf(id), sub: o.sub != null ? o.sub : self._t("exhaust"), entity: id }); return; }
@@ -2588,6 +2673,14 @@ class FloorConsoleCard extends HTMLElement {
         '<div class="cg-body" hidden>' + r.rows.map(this._rowHTML.bind(this)).join("") + '</div></div>';
     }
     var on = this._isOn(r.entity);
+    if (r.lock) {
+      // Door lock: tap only ever LOCKS (never unlocks); "⋯" opens more-info.
+      var lst = this._lockState(r.entity);
+      return '<div class="dev-tile lock-tile' + (lst === "locked" ? "" : " unlk") + (this._lockUnknown(r.entity) ? " unk" : "") + '" data-entity="' + r.entity + '" data-lock="1"><button class="dev-main">' + this._icon(lst === "locked" ? "i-lock" : "i-unlock") +
+        '<span class="dl"><b>' + r.label + '</b><span class="ds">' + this._lockText(lst, r.entity) + '</span></span></button>' +
+        '<button class="lock-btn"' + (lst === "locked" || lst === "locking" || lst === "unavailable" ? " hidden" : "") + '>' + this._t("lock_btn") + '</button>' +
+        '<button class="dev-more" aria-label="' + this._t("details") + '">⋯</button></div>';
+    }
     if (r.dev) {
       // Fan / air-con pulled out of the list: tap toggles, "⋯" opens more-info.
       return '<div class="dev-tile' + (on ? " on" : "") + '" data-entity="' + r.entity + '"><button class="dev-main">' + this._icon(r.icon) +
@@ -2707,8 +2800,17 @@ class FloorConsoleCard extends HTMLElement {
       }
       if (row.classList.contains("dev-tile")) {
         var devEntity = row.getAttribute("data-entity");
-        row.querySelector(".dev-main").addEventListener("click", function () { self._toggle(devEntity); });
-        row.querySelector(".dev-more").addEventListener("click", function () { self._moreInfo(devEntity); });
+        if (row.hasAttribute("data-lock")) {
+          // lock only: never call unlock / open from here
+          var doLock = function () {
+            var ls = self._lockState(devEntity);
+            if (ls === "unlocked" || ls === "open" || ls === "jammed") self._svc("lock", "lock", devEntity);
+          };
+          row.querySelector(".dev-main").addEventListener("click", doLock);
+          row.querySelector(".lock-btn").addEventListener("click", doLock);
+        } else row.querySelector(".dev-main").addEventListener("click", function () { self._toggle(devEntity); });
+        // a lock never opens HA's more-info (its dialog carries an unlock control): own lock-only sheet instead
+        row.querySelector(".dev-more").addEventListener("click", function () { if (row.hasAttribute("data-lock")) self._openLockSheet(devEntity); else self._moreInfo(devEntity); });
         return;
       }
       var lightsAttr = row.getAttribute("data-group");
@@ -2765,6 +2867,7 @@ class FloorConsoleCard extends HTMLElement {
     var h0 = wasOpen ? sheetEl.getBoundingClientRect().height : 0;
     this._currentArea = null;
     this._applOpen = null;
+    this._lockSheet = null;
     var $ = this._$;
     $("sheetBack").hidden = !a.back;
     this._backFn = a.back ? (typeof a.back === "function" ? a.back : this._openAreaList.bind(this)) : null;
@@ -2804,7 +2907,7 @@ class FloorConsoleCard extends HTMLElement {
         if (!sec) { sec = bySec[r.section] = { name: r.section, rows: [] }; secs.push(sec); }
         sec.rows.push(r);
       });
-      var wide = function (r) { return r.gate || r.cgroup; };
+      var wide = function (r) { return r.gate || r.cgroup || r.lock; };
       var paired = plainRows.some(function (r, i) { return !wide(r) && plainRows.some(function (q, j) { return j !== i && !wide(q) && (q.section || "") === (r.section || ""); }); });
       var self3 = this;
       // headings only tell groups apart, so an area with a single group has none
@@ -2880,6 +2983,7 @@ class FloorConsoleCard extends HTMLElement {
     this._visitorSheetOpen = false;
     this._currentArea = null;
     this._applOpen = null;
+    this._lockSheet = null;
   }
 
   // Loading cover for a camera box until the live stream is really playing:
@@ -3582,6 +3686,7 @@ class FloorConsoleCard extends HTMLElement {
       g.querySelector(".cg-head").classList.toggle("on", n > 0);
       if (cs.textContent !== t1) cs.textContent = t1;
     }.bind(this));
+    if (this._lockSheet) this._fillLockSheet();
     var openRows = this._root.querySelectorAll(".sheet-body .row, .sheet-body .master-toggle, .sheet-body .dev-tile, .sheet-body .curtain-tile");
     openRows.forEach(function (row) {
       var curtainIds = row.getAttribute("data-entities");
@@ -3603,6 +3708,17 @@ class FloorConsoleCard extends HTMLElement {
       }
       var entity = row.getAttribute("data-entity");
       if (!entity) return;
+      if (row.hasAttribute("data-lock")) {
+        var lk = this._lockState(entity), lds = row.querySelector(".ds"), lt = this._lockText(lk, entity);
+        row.classList.toggle("unlk", lk !== "locked");
+        row.classList.toggle("unk", this._lockUnknown(entity));
+        var lu2 = row.querySelector(".dev-main use"), lhref = lk === "locked" ? "#i-lock" : "#i-unlock";
+        if (lu2 && lu2.getAttribute("href") !== lhref) lu2.setAttribute("href", lhref);
+        var lb = row.querySelector(".lock-btn");
+        if (lb) lb.hidden = lk === "locked" || lk === "locking" || lk === "unavailable";
+        if (lds && lds.textContent !== lt) lds.textContent = lt;
+        return;
+      }
       var on = this._isOn(entity);
       row.classList.toggle("on", on);
       var gbtn = row.querySelector(".gate-btn");
@@ -3739,6 +3855,7 @@ class FloorConsoleCard extends HTMLElement {
 '.row-line{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;border-bottom:1px solid var(--line)}' +
 '.row-line:last-child{border-bottom:none}' +
 '.row-line.solo{grid-template-columns:1fr}' +
+'.row-line .lock-tile{margin:2px 0 8px}' +
 '.row-line .row{padding:6px 0;gap:8px;min-width:0;border-bottom:none}' +
 '.row-line .row .rlabel{flex-direction:column;align-items:flex-start;gap:0}' +
 '.row-line .row .rlabel span{max-width:100%;font-size:.66rem}' +
@@ -3939,6 +4056,7 @@ class FloorConsoleCard extends HTMLElement {
 '.dev-main .ds{font-size:.66rem;color:var(--fg-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
 '.appl-bar{flex-wrap:wrap}.appl-tile{flex:1 1 calc(50% - 4px)}.appl-tile .dev-main{padding:9px 10px}' +
 '.dev-tile.on .ds{color:var(--accent-strong)}' +
+'.lock-tile.unlk{background:color-mix(in srgb,var(--alert) 18%,transparent);border-color:var(--alert)}.lock-tile.unlk .dev-main svg,.lock-tile.unlk .ds{stroke:var(--alert);color:var(--alert)}.lock-tile .dev-main svg{stroke:var(--on)}.lock-tile.unlk .dev-main svg{stroke:var(--alert)}.lock-tile.unk .ds{color:var(--alert)}.lock-btn{flex:none;align-self:center;margin:0 6px;padding:6px 14px;border-radius:999px;border:none;background:var(--alert);color:#fff;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer}.lock-btn[hidden]{display:none}.lk-head{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}.lk-head.unlk{background:color-mix(in srgb,var(--alert) 18%,transparent);border-color:var(--alert)}.lk-head b{flex:1;font-size:.9rem}.lk-ico svg{width:22px;height:22px;stroke:var(--on)}.lk-head.unlk .lk-ico svg{stroke:var(--alert)}.lk-row{display:flex;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:.84rem}.lk-row small{color:var(--fg-dim);font-size:.74rem}.lk-row.alarm{color:var(--alert)}.lock-tile .ds:empty{display:none}' +
 '.dev-more{flex:none;width:34px;align-self:stretch;border:none;border-left:1px solid var(--line);background:none;color:var(--fg-dim);font:inherit;font-size:1.1rem;cursor:pointer;border-radius:0 14px 14px 0}' +
 '.master-toggle.curtain-tile .n{font-family:inherit;font-weight:600}' +
 '.master-toggle.curtain-tile{padding:0;gap:0;overflow:hidden}' +
@@ -4003,6 +4121,8 @@ class FloorConsoleCard extends HTMLElement {
 '<div class="scrim" id="scrim"><div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sheet-grab"></div><div class="sheet-head"><button class="sheet-back" id="sheetBack" aria-label="' + this._t("back") + '" hidden>‹</button><div class="icon" id="sheetIcon"></div><div class="sheet-titles"><h3 id="sheetTitle"></h3><p id="sheetSub"></p></div><button class="sheet-close" id="sheetClose" aria-label="' + this._t("close") + '">✕</button></div><div class="sheet-body" id="sheetBody"></div></div></div>' +
 '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
 '<g id="i-car" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l1.5-5.5A2 2 0 0 1 6.4 9h11.2a2 2 0 0 1 1.9 1.5L21 16"/><path d="M3 16h18v3a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><circle cx="7.5" cy="16" r="1.1"/><circle cx="16.5" cy="16" r="1.1"/></g>' +
+'<g id="i-lock" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r=".9" fill="currentColor" stroke="none"/></g>' +
+'<g id="i-unlock" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/><circle cx="12" cy="15.5" r=".9" fill="currentColor" stroke="none"/></g>' +
 '<g id="i-door" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="12" height="18" rx="1"/><circle cx="13.3" cy="12" r=".9" fill="currentColor" stroke="none"/><path d="M17 21h3M5 21h3M5 3h12"/></g>' +
 '<g id="i-sofa" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="6" rx="2"/><path d="M3 12v5a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-5"/><path d="M3 15h18"/><path d="M5 18v2M19 18v2"/></g>' +
 '<g id="i-stove" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="1.5"/><circle cx="8.5" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/><path d="M7 16h10"/></g>' +
