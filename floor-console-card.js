@@ -169,7 +169,7 @@ var FCC_I18N = {
     "on": "开启",
     "off": "关闭",
     "gate_on": "已开启",
-    "lock_locked": "已上锁", "lock_unlocked": "未上锁", "lock_locking": "上锁中…", "lock_unlocking": "开锁中…", "lock_jammed": "卡住了", "lock_open": "门开着", "lock_btn": "上锁", "lock_title": "门锁", "lock_recent": "最近动态", "lock_unavailable": "离线", "lock_door_open": "门未关", "lock_known": "{who} {how}开锁 {at}", "lock_unknown": "未识别的{how}{id}开锁 {at}", "lock_temp": "临时密码开锁 {at}", "lock_by_fingerprint": "指纹", "lock_by_password": "密码", "lock_date": "{m}月{d}日",
+    "lock_locked": "已上锁", "lock_unlocked": "未上锁", "lock_locking": "上锁中…", "lock_unlocking": "开锁中…", "lock_jammed": "卡住了", "lock_open": "门开着", "lock_btn": "上锁", "lock_title": "门锁", "lock_left": "{label}未上锁", "lock_recent": "最近动态", "lock_unavailable": "离线", "lock_door_open": "门未关", "lock_known": "{who} {how}开锁 {at}", "lock_unknown": "未识别的{how}{id}开锁 {at}", "lock_temp": "临时密码开锁 {at}", "lock_by_fingerprint": "指纹", "lock_by_password": "密码", "lock_date": "{m}月{d}日",
     "gate_off": "已关闭",
     "gate_btn_on": "关闭",
     "gate_confirm": "再点确认开启",
@@ -348,7 +348,7 @@ var FCC_I18N = {
     "on": "On",
     "off": "Off",
     "gate_on": "Open",
-    "lock_locked": "Locked", "lock_unlocked": "Unlocked", "lock_locking": "Locking…", "lock_unlocking": "Unlocking…", "lock_jammed": "Jammed", "lock_open": "Open", "lock_btn": "Lock", "lock_title": "Door lock", "lock_recent": "Recent activity", "lock_unavailable": "Offline", "lock_door_open": "Door ajar", "lock_known": "{who} · {how} {at}", "lock_unknown": "Unrecognised {how} {id} {at}", "lock_temp": "Temporary password {at}", "lock_by_fingerprint": "fingerprint", "lock_by_password": "password", "lock_date": "{m}/{d}",
+    "lock_locked": "Locked", "lock_unlocked": "Unlocked", "lock_locking": "Locking…", "lock_unlocking": "Unlocking…", "lock_jammed": "Jammed", "lock_open": "Open", "lock_btn": "Lock", "lock_title": "Door lock", "lock_left": "{label} unlocked", "lock_recent": "Recent activity", "lock_unavailable": "Offline", "lock_door_open": "Door ajar", "lock_known": "{who} · {how} {at}", "lock_unknown": "Unrecognised {how} {id} {at}", "lock_temp": "Temporary password {at}", "lock_by_fingerprint": "fingerprint", "lock_by_password": "password", "lock_date": "{m}/{d}",
     "gate_off": "Closed",
     "gate_btn_on": "Close",
     "gate_confirm": "Tap again to open",
@@ -1698,8 +1698,8 @@ class FloorConsoleCard extends HTMLElement {
   }
   // Lock detail sheet (lock-only: a 上锁 button when it is not locked, never an unlock) with the lock's recent activity.
   // Config on the lock entity: last_unlock (sensor), events: [{ entity, label, alarm? }] (event entities, state = time of the last event).
-  _openLockSheet(entity_id) {
-    var o = (((this._config || {}).entities || {})[entity_id]) || {}, area = this._lastArea;
+  _openLockSheet(entity_id, fromBadge) {
+    var o = (((this._config || {}).entities || {})[entity_id]) || {}, area = fromBadge ? null : this._lastArea;
     this._openSheet({ name: o.name || this._t("lock_title"), icon: "i-lock", status: "", rows: [], back: area ? function () { this._openAreaSheet(area); }.bind(this) : false });
     this._lockSheet = entity_id;
     this._lockHtml = null;
@@ -1710,8 +1710,9 @@ class FloorConsoleCard extends HTMLElement {
     var o = (((this._config || {}).entities || {})[id]) || {}, ls = this._lockState(id);
     var fmt = function (ms) {
       var d = new Date(ms), n = new Date();
-      var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
-      return d.toDateString() === n.toDateString() ? hm : t("lock_date", { m: d.getMonth() + 1, d: d.getDate() }) + " " + hm;
+      var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + ":" + ("0" + d.getSeconds()).slice(-2);
+      // two fixed columns (date, time) so every row lines up
+      return '<span class="lk-d">' + (d.toDateString() === n.toDateString() ? "" : t("lock_date", { m: d.getMonth() + 1, d: d.getDate() })) + '</span><span class="lk-t">' + hm + '</span>';
     };
     var items = [];
     (o.events || []).forEach(function (ev) {
@@ -1742,8 +1743,10 @@ class FloorConsoleCard extends HTMLElement {
   _lockLast(o, lu, full) {
     if (!lu) return null;
     var h = this._hass, t = this._t.bind(this);
-    var m = /^(.*?)\s*\((fingerprint|password)\s*(\d+)\)\s*(\d\d:\d\d)(?::\d\d)?$/.exec(lu), tm = /^temporary password\s*(\d\d:\d\d)/.exec(lu);
+    var m = /^(.*?)\s*\((fingerprint|password)\s*(\d+)\)\s*(\d\d:\d\d(?::\d\d)?)$/.exec(lu), tm = /^temporary password\s*(\d\d:\d\d(?::\d\d)?)/.exec(lu);
+    // the tile shows HH:MM; the detail sheet (full) HH:MM:SS
     var hhmm = m ? m[4] : tm ? tm[1] : "", unk = false, who, text;
+    if (!full) hhmm = hhmm.slice(0, 5);
     var when = new Date(h.states[o.last_unlock].last_changed), now = new Date();
     var at = hhmm && (isNaN(when) || when.toDateString() === now.toDateString()) ? hhmm : isNaN(when) ? hhmm : t("lock_date", { m: when.getMonth() + 1, d: when.getDate() }) + (full && hhmm ? " " + hhmm : "");
     if (m) {
@@ -1826,8 +1829,9 @@ class FloorConsoleCard extends HTMLElement {
     }.bind(this));
     this._fpMount();
     $("badges").addEventListener("click", function (e) {
-      var badge = e.target.closest(".badge[data-list-sensor], .badge[data-power], .badge[data-appl], .badge[data-vac], .badge[data-more], .badge[data-persons]");
+      var badge = e.target.closest(".badge[data-list-sensor], .badge[data-power], .badge[data-appl], .badge[data-vac], .badge[data-more], .badge[data-persons], .badge[data-lock-alert]");
       if (!badge) return;
+      if (badge.hasAttribute("data-lock-alert")) { this._openLockSheet(badge.getAttribute("data-lock-alert"), true); return; }
       if (badge.hasAttribute("data-more")) { this._moreInfo(badge.getAttribute("data-more")); return; }
       if (badge.hasAttribute("data-persons")) { this._openPersonsSheet(); return; }
       if (badge.hasAttribute("data-vac")) { this._moreInfo((this._config || {}).vacuum); return; }
@@ -3302,6 +3306,13 @@ class FloorConsoleCard extends HTMLElement {
     if (away) (cfg.power || []).forEach(function (p) {
       if (this._isOn(p.entity)) out.push(this._badgeHTML("--alert", p.icon, this._t("left_on", { label: p.label })).replace('class="badge"', 'class="badge" data-power="1"'));
     }.bind(this));
+    // nobody home but a lock is not locked: tap opens its (lock-only) sheet
+    if (away) Object.keys(cfg.entities || {}).forEach(function (id) {
+      if (id.indexOf("lock.") !== 0 || !h.states[id]) return;
+      if (["unlocked", "open", "jammed"].indexOf(this._lockState(id)) === -1) return;
+      var ln = cfg.entities[id].name || this._t("lock_title");
+      out.push(this._badgeHTML("--alert", "i-unlock", this._t("lock_left", { label: ln })).replace('class="badge"', 'class="badge" data-lock-alert="' + id + '"'));
+    }.bind(this));
     var alarmMore = function (html) { return html.replace('class="badge"', 'class="badge" data-more="' + cfg.alarm.entity + '"'); };
     if (alarm === "armed_home") out.push(alarmMore(this._badgeHTML("--alert", "i-shield", this._t("armed_home"))));
     if (alarm === "armed_away") out.push(alarmMore(this._badgeHTML("--alert", "i-shield", this._t("armed_away"))));
@@ -4056,7 +4067,7 @@ class FloorConsoleCard extends HTMLElement {
 '.dev-main .ds{font-size:.66rem;color:var(--fg-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
 '.appl-bar{flex-wrap:wrap}.appl-tile{flex:1 1 calc(50% - 4px)}.appl-tile .dev-main{padding:9px 10px}' +
 '.dev-tile.on .ds{color:var(--accent-strong)}' +
-'.lock-tile.unlk{background:color-mix(in srgb,var(--alert) 18%,transparent);border-color:var(--alert)}.lock-tile.unlk .dev-main svg,.lock-tile.unlk .ds{stroke:var(--alert);color:var(--alert)}.lock-tile .dev-main svg{stroke:var(--on)}.lock-tile.unlk .dev-main svg{stroke:var(--alert)}.lock-tile.unk .ds{color:var(--alert)}.lock-btn{flex:none;align-self:center;margin:0 6px;padding:6px 14px;border-radius:999px;border:none;background:var(--alert);color:#fff;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer}.lock-btn[hidden]{display:none}.lk-head{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}.lk-head.unlk{background:color-mix(in srgb,var(--alert) 18%,transparent);border-color:var(--alert)}.lk-head b{flex:1;font-size:.9rem}.lk-ico svg{width:22px;height:22px;stroke:var(--on)}.lk-head.unlk .lk-ico svg{stroke:var(--alert)}.lk-row{display:flex;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:.84rem}.lk-row small{color:var(--fg-dim);font-size:.74rem}.lk-row.alarm{color:var(--alert)}.lock-tile .ds:empty{display:none}' +
+'.lock-tile.unlk{background:color-mix(in srgb,var(--alert) 18%,transparent);border-color:var(--alert)}.lock-tile.unlk .dev-main svg,.lock-tile.unlk .ds{stroke:var(--alert);color:var(--alert)}.lock-tile .dev-main svg{stroke:var(--on)}.lock-tile.unlk .dev-main svg{stroke:var(--alert)}.lock-tile.unk .ds{color:var(--alert)}.lock-btn{flex:none;align-self:center;margin:0 6px;padding:6px 14px;border-radius:999px;border:none;background:var(--alert);color:#fff;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer}.lock-btn[hidden]{display:none}.lk-head{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}.lk-head.unlk{background:color-mix(in srgb,var(--alert) 18%,transparent);border-color:var(--alert)}.lk-head b{flex:1;font-size:.9rem}.lk-ico svg{width:22px;height:22px;stroke:var(--on)}.lk-head.unlk .lk-ico svg{stroke:var(--alert)}.lk-row{display:flex;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:.84rem}.lk-row small{display:flex;gap:8px;color:var(--fg-dim);font-size:.74rem;font-variant-numeric:tabular-nums;white-space:nowrap}.lk-d{min-width:4.6em;text-align:right}.lk-t{min-width:5em;text-align:right}.lk-row.alarm{color:var(--alert)}.lock-tile .ds:empty{display:none}' +
 '.dev-more{flex:none;width:34px;align-self:stretch;border:none;border-left:1px solid var(--line);background:none;color:var(--fg-dim);font:inherit;font-size:1.1rem;cursor:pointer;border-radius:0 14px 14px 0}' +
 '.master-toggle.curtain-tile .n{font-family:inherit;font-weight:600}' +
 '.master-toggle.curtain-tile{padding:0;gap:0;overflow:hidden}' +
