@@ -3256,6 +3256,25 @@ class FloorConsoleCard extends HTMLElement {
     });
   }
 
+  // Weather badge values. The forecast entity (`weather`) is the fallback; when `weather_station` is set and its temperature
+  // sensor reported within `stale_minutes` (default 30) the station wins:
+  //   temperature -> station; raining (the rain overlay's real-rain rule) -> "rainy"; a forecast "rainy"/"pouring" the station
+  //   does not confirm -> "cloudy"; a forecast "sunny" after sunset -> "clear-night".
+  // weather_station: { temperature (required), stale_minutes }
+  _wxResolve(weather) {
+    var h = this._hass, ws = (this._config || {}).weather_station;
+    var temp = weather && weather.attributes && weather.attributes.temperature != null ? weather.attributes.temperature : "--";
+    var state = weather ? weather.state : "";
+    var st = ws && ws.temperature ? h.states[ws.temperature] : null, v = st ? parseFloat(st.state) : NaN;
+    if (!st || isNaN(v)) return { temp: temp, state: state, station: false };
+    var ts = Math.max(Date.parse(st.last_updated) || 0, Date.parse(st.last_reported) || 0);
+    if (!ts || Date.now() - ts > (ws.stale_minutes || 30) * 60000) return { temp: temp, state: state, station: false };
+    if (this._rainOn) state = "rainy";
+    else if (["rainy", "pouring", "lightning-rainy"].indexOf(state) !== -1) state = "cloudy";
+    else if (state === "sunny" && h.states["sun.sun"] && h.states["sun.sun"].state === "below_horizon") state = "clear-night";
+    return { temp: v, state: state, station: true };
+  }
+
   _render() {
     var h = this._hass, $ = this._$;
     var get = function (id) { return h.states[id] ? h.states[id].state : "unavailable"; };
@@ -3263,8 +3282,8 @@ class FloorConsoleCard extends HTMLElement {
     // badges
     var cfg = this._config || {};
     var weather = cfg.weather ? h.states[cfg.weather] : null;
-    var temp = weather && weather.attributes ? weather.attributes.temperature : "--";
-    var wst = weather ? weather.state : "";
+    var wx = this._wxResolve(weather);
+    var temp = wx.temp, wst = wx.state;
     var condLabel = ["clear-night", "sunny", "partlycloudy", "cloudy", "rainy"].indexOf(wst) !== -1 ? this._t("w_" + wst) : wst;
     var alarm = cfg.alarm && cfg.alarm.entity ? get(cfg.alarm.entity) : "";
     var zoneHome = cfg.home_zone ? parseInt(get(cfg.home_zone), 10) : NaN;
