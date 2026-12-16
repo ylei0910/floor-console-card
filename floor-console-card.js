@@ -1711,6 +1711,8 @@ class FloorConsoleCard extends HTMLElement {
     if (!st) return false;
     // climate entities report their HVAC mode as the state ("cool", "dry", ...),
     // so anything other than off counts as on
+    // a speaker (Sonos ...) never switches off, it idles between songs, so only playing / paused counts
+    if (entity_id.indexOf("media_player.") === 0 && st.attributes && st.attributes.device_class === "speaker") return ["playing", "paused", "buffering"].indexOf(st.state) !== -1;
     if (entity_id.indexOf("climate.") === 0 || entity_id.indexOf("media_player.") === 0) return ["off", "unavailable", "unknown"].indexOf(st.state) === -1;
     // a vacuum is "on" while it is out cleaning or heading home
     if (entity_id.indexOf("vacuum.") === 0) return st.state === "cleaning" || st.state === "returning";
