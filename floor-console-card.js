@@ -1352,6 +1352,7 @@ class FloorConsoleCard extends HTMLElement {
   _rainTip(t, d, live) {
     var win = this._rainTips = (this._rainTips || []).filter(function (x) { return t - x.t <= 720000; });
     win.push({ t: t, d: d });
+    this._rainLastRise = Math.max(this._rainLastRise || -Infinity, t);   // any rise at all: the weather badge counts drizzle too
     var sum = win.reduce(function (a, x) { return a + x.d; }, 0);
     var freshWet = live && this._rainWet && this._rainWetSince != null && t - this._rainWetSince <= 1800000 && !this._rainTipSince;
     if (live) this._rainTipSince = true;
@@ -3265,7 +3266,7 @@ class FloorConsoleCard extends HTMLElement {
 
   // Weather badge values. The forecast entity (`weather`) is the fallback; when `weather_station` is set and its temperature
   // sensor reported within `stale_minutes` (default 30) the station wins:
-  //   temperature -> station; raining (the rain overlay's real-rain rule) -> "rainy"; a forecast "rainy"/"pouring" the station
+  //   temperature -> station; raining (the rain overlay's real-rain rule, or moisture on + any rain-total rise within 30 min) -> "rainy"; a forecast "rainy"/"pouring" the station
   //   does not confirm -> "cloudy"; a forecast "sunny" after sunset -> "clear-night".
   // weather_station: { temperature (required), stale_minutes }
   _wxResolve(weather) {
@@ -3276,7 +3277,10 @@ class FloorConsoleCard extends HTMLElement {
     if (!st || isNaN(v)) return { temp: temp, state: state, station: false };
     var ts = Math.max(Date.parse(st.last_updated) || 0, Date.parse(st.last_reported) || 0);
     if (!ts || Date.now() - ts > (ws.stale_minutes || 30) * 60000) return { temp: temp, state: state, station: false };
-    if (this._rainOn) state = "rainy";
+    // "raining" for the badge is looser than the overlay's rule: the moisture sensor is on and the total rose (even 0.1 mm) in the last 30 min
+    var rc = (this._config || {}).rain, moist = rc && rc.entity ? h.states[rc.entity] : null;
+    var drizzle = !!moist && moist.state === "on" && performance.now() - (this._rainLastRise || -Infinity) <= 1800000;
+    if (this._rainOn || drizzle) state = "rainy";
     else if (["rainy", "pouring", "lightning-rainy"].indexOf(state) !== -1) state = "cloudy";
     else if (state === "sunny" && h.states["sun.sun"] && h.states["sun.sun"].state === "below_horizon") state = "clear-night";
     return { temp: v, state: state, station: true };
