@@ -2713,7 +2713,7 @@ class FloorConsoleCard extends HTMLElement {
       // toggles; tapping the name opens the gate camera.
       return '<div class="row gate' + (on ? " on" : "") + '" data-entity="' + r.entity + '" data-trigger="' + (r.trigger || r.entity) + '" data-gatecam="' + (r.cam || "") + '"' + (r.nonav ? ' data-nonav="1"' : "") + '><div class="ricon">' + this._icon(r.icon) + '</div>' +
         '<div class="rlabel"><b>' + r.label + '</b><span class="gs">' + this._t(on ? "gate_on" : "gate_off") + '</span></div>' +
-        '<button class="gate-btn">' + this._icon("i-power") + '<span class="gl">' + this._t(on ? "gate_btn_on" : "gate_btn_off") + '</span></button></div>';
+        '<button class="gate-btn"><span class="gl">' + this._t(on ? "gate_btn_on" : "gate_btn_off") + '</span></button></div>';
     }
     return '<div class="row' + (on ? " on" : "") + '" data-entity="' + r.entity + '"><div class="ricon' + (r.exhaust ? " exh" : "") + '">' + this._icon(r.icon) + '</div>' +
       '<div class="rlabel"><b>' + r.label + '</b><span>' + r.sub + '</span></div>' +
@@ -4117,7 +4117,7 @@ class FloorConsoleCard extends HTMLElement {
 '.cgroup.open .cg-chev{transform:rotate(180deg)}' +
 '.row.gate[data-nonav]{cursor:default}' +
 '.row.gate.armed .gate-btn{background:color-mix(in srgb,var(--alert) 22%,transparent);border-color:var(--alert);color:var(--alert)}' +
-'.gate-btn{flex:none;display:flex;align-items:center;gap:5px;padding:7px 14px 7px 11px;border-radius:999px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 28%,transparent);color:var(--accent-strong);font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}' +
+'.gate-btn{flex:none;display:flex;align-items:center;gap:5px;padding:7px 14px;border-radius:999px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 28%,transparent);color:var(--accent-strong);font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}' +
 '.gate-btn svg{width:15px;height:15px;stroke:currentColor;flex:none}' +
 '.gate-btn:active{opacity:.8;transform:scale(0.96)}' +
 '.row.gate.on .gate-btn{background:color-mix(in srgb,var(--alert) 22%,transparent);border-color:var(--alert);color:var(--alert)}' +
