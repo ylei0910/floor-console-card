@@ -856,8 +856,14 @@ var FCC_FP_BADGES = [
   ["fan", '<path class="f" transform="rotate(0 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path class="f" transform="rotate(120 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path class="f" transform="rotate(240 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><circle class="f" cx="12" cy="12" r="2.6"/>'],
   ["ac", '<path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"/>'],
   ["media", '<path d="M8.5 2v5M15.5 2v5"/><path class="f" d="M4.5 7h15v4a7.5 7.5 0 0 1-15 0z"/><path d="M12 18v4"/>'],
-  ["curtain", '<path d="M2.5 3.5h19"/><path class="f" d="M3.5 4h7c-1 6-3.5 11-7 16.5z"/><path class="f" d="M20.5 4h-7c1 6 3.5 11 7 16.5z"/>']
-].map(function (b) { return '<i class="fp-d fp-d-' + b[0] + '"><svg viewBox="0 0 24 24">' + b[1] + '</svg></i>'; }).join("");
+  ["curtain", '<path d="M2.5 3.5h19"/><path class="f" d="M3.5 4h7c-1 6-3.5 11-7 16.5z"/><path class="f" d="M20.5 4h-7c1 6 3.5 11 7 16.5z"/>'],
+  // media playing (top centre, replaces the old breathing ring) and exhaust fan (bottom centre: steam rising out through a ceiling vent)
+  ["play", '<path class="f" d="M7.5 3.5v17l13-8.5z"/>'],
+  ["exh", '<path d="M1.5 10h6.5M16 10h6.5" stroke-width="3.2"/><path d="M12 22c-2.2-2.2 2.2-3.8 0-6S14.2 12 12 10V3M8 7l4-4 4 4"/><path d="M4.5 22c-1.6-1.8 1.6-3 0-5M19.5 22c-1.6-1.8 1.6-3 0-5"/>']
+].map(function (b) {
+  // the exhaust's inward rings sit on its own badge, not round the whole room pin
+  return '<i class="fp-d fp-d-' + b[0] + '"><svg viewBox="0 0 24 24">' + b[1] + '</svg>' + (b[0] === "exh" ? '<i class="fp-exh"></i>' : '') + '</i>';
+}).join("");
 var FCC_FP_LIGHT = { "fp-ground": "#e2dbd0", "fp-plinth": "#c9c0b2", "fp-wall": "#ffffff", "fp-wall-face": "#d6cdbf", "fp-wall-side": "#bdb2a1", "fp-room": "#e9dfcd", "fp-wet": "#d5dadd", "fp-wood": "#e0caab", "fp-terrace": "#dbcdb9", "fp-court": "#ddd4c2", "fp-grass": "#c4d0ab", "fp-verge": "#d6dbc8", "fp-pave": "#bcb8b1", "fp-cast": "rgba(70,55,35,.28)", "fp-stair": "#d9d6d1", "fp-step": "#4f4a44", "fp-line": "#bfb7ab", "fp-gate": "#2e2b29", "fp-gate-slat": "#55504b", "fp-gate-frame": "#f5f3ef", "fp-cup-top": "#b38d66", "fp-cup-face": "#9b7653", "fp-cup-side": "#7e5e41", "fp-glow": "255,190,100", "fp-fan": "#9b4fc8", "fp-exh": "#1fa5d6", "fp-pres": "#7cc0f0", "fp-ac": "#2e78d2", "fp-media": "#4a4540", "fp-curtain": "#d9a900", "fp-play": "#14a39a" };
 var FCC_FP_DARK = { "fp-ground": "#252220", "fp-plinth": "#151312", "fp-wall": "#6e665d", "fp-wall-face": "#4a443e", "fp-wall-side": "#38332f", "fp-room": "#37322c", "fp-wet": "#303336", "fp-wood": "#413529", "fp-terrace": "#2e2925", "fp-court": "#2b2723", "fp-grass": "#323d2a", "fp-verge": "#2a3224", "fp-pave": "#22201e", "fp-cast": "rgba(0,0,0,.55)", "fp-stair": "#4a4540", "fp-step": "#000000", "fp-line": "#2a2623", "fp-gate": "#1c1a19", "fp-gate-slat": "#4a4541", "fp-gate-frame": "#a6a199", "fp-cup-top": "#6a5240", "fp-cup-face": "#574334", "fp-cup-side": "#45352a", "fp-glow": "255,180,90", "fp-fan": "#c79cec", "fp-exh": "#6fcff0", "fp-pres": "#3f92d6", "fp-ac": "#78b0ef", "fp-media": "#ddd6cb", "fp-curtain": "#f0cc3e", "fp-play": "#3cc9bf" };
 
@@ -2164,8 +2170,8 @@ class FloorConsoleCard extends HTMLElement {
       if (r.exhaust) { out.exh = true; return; }
       if (d === "fan") out.fan = true;
       else if (d === "climate") out.ac = true;
-      // media playing (not just on or paused) breathes a ring round the icon; the
-      // bottom-left dot is for appliances (a switched cooker, the vacuum, the washer below)
+      // media playing (not just on or paused) shows the play badge; the
+      // bottom-left badge is for appliances (a switched cooker, the vacuum, the washer below)
       else if (d === "media_player") { if (h.states[r.entity].state === "playing") out.play = true; }
       else if (d === "switch" || d === "vacuum") out.media = true;
     });
@@ -2188,16 +2194,8 @@ class FloorConsoleCard extends HTMLElement {
     // tap_radius: only a circle of that many px around each icon is tappable, not the whole room
     map.classList.toggle("pin-only", fp.tap_radius > 0);
     map.style.setProperty("--fp-tap", (fp.tap_radius > 14 ? fp.tap_radius - 14 : 0) + "px");
-    // the media ring switches on / off when a breath ends (it is invisible then), not mid-breath
-    if (!map._fccBreath) {
-      map._fccBreath = true;
-      map.addEventListener("animationiteration", function (e) {
-        var pin = e.target;
-        if (e.pseudoElement === "::after" && pin.classList && pin.classList.contains("fp-pin")) pin.classList.toggle("run-play", !!pin._play);
-      });
-    }
     map.innerHTML = r.svg + '<div class="fp-pins">' + r.pins.map(function (p) {
-      return '<button class="fp-pin" data-area="' + p.area + '" style="left:' + (p.x * 100).toFixed(2) + '%;top:' + (p.y * 100).toFixed(2) + '%"><span class="fp-ic"></span><i class="fp-exh"></i>' +
+      return '<button class="fp-pin" data-area="' + p.area + '" style="left:' + (p.x * 100).toFixed(2) + '%;top:' + (p.y * 100).toFixed(2) + '%"><span class="fp-ic"></span>' +
         FCC_FP_BADGES + '</button>';
     }).join("") + "</div>";
     this._energyMount(map, fp.energy);
@@ -2257,10 +2255,7 @@ class FloorConsoleCard extends HTMLElement {
       if (!a) return;
       if (pin.getAttribute("data-icon") !== a.icon) { pin.setAttribute("data-icon", a.icon); pin.querySelector(".fp-ic").innerHTML = self._icon(a.icon); pin.setAttribute("aria-label", a.name); }
       var run = self._areaRunning(a);
-      Object.keys(run).forEach(function (k) { if (k !== "play") pin.classList.toggle("run-" + k, run[k]); });
-      // already playing when the map is drawn, or no breathing (reduced motion): show at once
-      if (pin._play === undefined || window.matchMedia("(prefers-reduced-motion: reduce)").matches) pin.classList.toggle("run-play", run.play);
-      pin._play = run.play;
+      Object.keys(run).forEach(function (k) { pin.classList.toggle("run-" + k, run[k]); });
       var am = rooms.filter(function (r) { return r.area === id && lit[r.id]; }).map(function (r) { var x = lit[r.id]; return x.white.w ? x.white : x.accent; });
       pin.classList.toggle("lit", am.length > 0);
       if (am.length) pin.style.setProperty("--fp-glow", colour(am.reduce(function (s, m) { return { r: s.r + m.r, g: s.g + m.g, b: s.b + m.b, w: s.w + m.w }; }, { r: 0, g: 0, b: 0, w: 0 })).join(","));
@@ -3874,11 +3869,7 @@ class FloorConsoleCard extends HTMLElement {
 // corner badges: solid colour with the device's icon in the surface colour (white by day, dark at night)
 '.fp-d{position:absolute;width:15px;height:15px;border-radius:50%;border:1.5px solid var(--surface);box-sizing:border-box;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25);opacity:0;transform:scale(.4);transition:opacity .25s,transform .25s}' +
 '.fp-d svg{width:10px;height:10px;fill:none;stroke:var(--surface);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.fp-d .f{fill:var(--surface);stroke:none}' +
-'.fp-d-fan{top:-6px;left:-6px;background:var(--fp-fan)}.fp-d-ac{top:-6px;right:-6px;background:var(--fp-ac)}.fp-d-media{bottom:-6px;left:-6px;background:var(--fp-media)}.fp-d-curtain{bottom:-6px;right:-6px;background:var(--fp-curtain)}' +
-// the ring breathes on every pin from when the map is drawn and only shows while
-// playing, so rings that come on at different times still breathe together
-'.fp-pin::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--fp-play);pointer-events:none;animation:fpBreathe 2.4s ease-in-out infinite}' +
-'.fp-pin:not(.run-play)::after{visibility:hidden}' +
+'.fp-d-fan{top:-6px;left:-6px;background:var(--fp-fan)}.fp-d-ac{top:-6px;right:-6px;background:var(--fp-ac)}.fp-d-media{bottom:-6px;left:-6px;background:var(--fp-media)}.fp-d-curtain{bottom:-6px;right:-6px;background:var(--fp-curtain)}.fp-d-play{top:-9px;left:50%;margin-left:-7.5px;background:var(--fp-play)}.fp-d-exh{bottom:-9px;left:50%;margin-left:-7.5px;background:var(--fp-exh,#1fa5d6)}' +
 // exhaust fan: two rings contract into the icon, offset so the pull never stops
 '.fp-exh{position:absolute;inset:-5px;border-radius:50%;pointer-events:none;visibility:hidden}.fp-pin.run-exh .fp-exh{visibility:visible}' +
 '.fp-exh::before,.fp-exh::after,.ricon.exh::before,.ricon.exh::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--fp-exh,#1fa5d6);opacity:0;pointer-events:none;animation:fccExh 2s ease-in infinite}' +
@@ -3886,9 +3877,7 @@ class FloorConsoleCard extends HTMLElement {
 '.row .ricon.exh{position:relative;overflow:hidden}.row:not(.on) .ricon.exh::before,.row:not(.on) .ricon.exh::after{display:none}.row.on .ricon.exh svg{stroke:var(--fp-exh,#1fa5d6);color:var(--fp-exh,#1fa5d6)}.row.on .ricon.exh{background:color-mix(in srgb,var(--fp-exh,#1fa5d6) 16%,transparent)}' +
 '@keyframes fccExh{0%{opacity:0;transform:scale(1.15)}25%{opacity:.85}100%{opacity:0;transform:scale(.3)}}' +
 '@media (prefers-reduced-motion:reduce){.fp-exh::before,.ricon.exh::before{animation:none;opacity:.6;transform:scale(.7)}.fp-exh::after,.ricon.exh::after{display:none}}' +
-'@keyframes fpBreathe{0%,100%{opacity:0;transform:scale(.92)}50%{opacity:.9;transform:scale(1.08)}}' +
-'@media (prefers-reduced-motion:reduce){.fp-pin::after{animation:none;opacity:.8}}' +
-'.fp-pin.run-fan .fp-d-fan,.fp-pin.run-ac .fp-d-ac,.fp-pin.run-media .fp-d-media,.fp-pin.run-curtain .fp-d-curtain{opacity:1;transform:none}' +
+'.fp-pin.run-fan .fp-d-fan,.fp-pin.run-ac .fp-d-ac,.fp-pin.run-media .fp-d-media,.fp-pin.run-curtain .fp-d-curtain,.fp-pin.run-play .fp-d-play,.fp-pin.run-exh .fp-d-exh{opacity:1;transform:none}' +
 '.area-cell .icon ha-icon{--mdc-icon-size:24px;color:var(--accent-strong);display:flex}.sheet-head .icon ha-icon{--mdc-icon-size:18px;color:var(--accent-strong);display:flex}' +
 '.radialtrigger-hint{margin-top:10px;font-size:.72rem;color:var(--fg-dim);text-align:center}' +
 '.area-section{margin-bottom:14px}' +
@@ -3986,7 +3975,6 @@ class FloorConsoleCard extends HTMLElement {
 '.app.lite .fp .f-cast{filter:none}' +
 '.app.lite .fp-svg{shape-rendering:optimizeSpeed}' +
 '.app.lite .fp .f-dim,.app.lite .fp .f-glow,.app.lite .fp .f-accent,.app.lite .fp .f-div,.app.lite .fp .f-hit{transition:none}' +
-'.app.lite .fp-pin::after{animation:none;opacity:.8}' +
 '.app.lite .fp-exh::after,.app.lite .ricon.exh::after{display:none}' +
 '.app.lite .talkbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(20,16,12,.82)}' +
 '.app.lite .cam-ph{filter:none;opacity:.5}' +
@@ -4182,7 +4170,7 @@ class FloorConsoleCard extends HTMLElement {
 '<g id="i-gate" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V7l9-4 9 4v14"/><path d="M3 21h18"/><path d="M9 21v-7h6v7"/></g>' +
 '<g id="i-shield" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></g>' +
 '<g id="i-vacuum" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="2"/><path d="M12 6V3"/></g>' +
-'<g id="i-exhaust" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="12" r="6" stroke-dasharray="3 2.4"/><path d="M12 2.5v3M12 21.5v-3M2.5 12h3M21.5 12h-3"/></g>' +
+'<g id="i-exhaust" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10h6.5M16 10h6.5" stroke-width="2.4"/><path d="M12 22c-2.2-2.2 2.2-3.8 0-6S14.2 12 12 10V3M8 7l4-4 4 4"/><path d="M4.5 22c-1.6-1.8 1.6-3 0-5M19.5 22c-1.6-1.8 1.6-3 0-5"/></g>' +
 '<g id="i-fan" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" transform="rotate(0 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path fill="currentColor" stroke="none" transform="rotate(120 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path fill="currentColor" stroke="none" transform="rotate(240 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="2.6"/></g>' +
 '<g id="i-tree" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-6"/><path d="M12 15c-4 0-6-2.5-6-5.5S8.5 4 12 3c3.5 1 6 3.5 6 6.5S16 15 12 15z"/></g>' +
 '<g id="i-tv" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></g>' +
