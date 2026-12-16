@@ -3824,7 +3824,7 @@ class FloorConsoleCard extends HTMLElement {
 '.radialzone{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}' +
 '.radialtrigger{width:104px;height:104px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid var(--accent);background:radial-gradient(circle at 35% 30%, color-mix(in srgb,var(--accent-strong) 22%,transparent), color-mix(in srgb,var(--accent) 8%,transparent) 70%);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 12%,transparent), 0 10px 30px rgba(0,0,0,0.5), inset 0 1px 0 color-mix(in srgb,var(--accent-strong) 12%,transparent);color:var(--fg);font:inherit;cursor:pointer;touch-action:none;transition:transform .15s ease;}' +
 '.radialtrigger:active{transform:scale(0.94)}' +
-'.radialtrigger svg{width:30px;height:30px;stroke:var(--accent-strong)}' +
+'.radialtrigger svg{width:30px;height:30px;stroke:var(--accent-strong);color:var(--accent-strong)}' +
 '.radialtrigger span{font-size:.78rem;font-weight:600;letter-spacing:.02em}' +
 '.radialzone.has-fp{flex-direction:column;align-items:stretch}' +
 '.radialzone.has-fp .radialtrigger,.radialzone.has-fp + .radialtrigger-hint{display:none}' +
@@ -3880,7 +3880,7 @@ class FloorConsoleCard extends HTMLElement {
 '.fp-exh{position:absolute;inset:-5px;border-radius:50%;pointer-events:none;visibility:hidden}.fp-pin.run-exh .fp-exh{visibility:visible}' +
 '.fp-exh::before,.fp-exh::after,.ricon.exh::before,.ricon.exh::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--fp-exh,#1fa5d6);opacity:0;pointer-events:none;animation:fccExh 2s ease-in infinite}' +
 '.fp-exh::after,.ricon.exh::after{animation-delay:1s}' +
-'.row .ricon.exh{position:relative;overflow:hidden}.row:not(.on) .ricon.exh::before,.row:not(.on) .ricon.exh::after{display:none}.row.on .ricon.exh svg{stroke:var(--fp-exh,#1fa5d6)}.row.on .ricon.exh{background:color-mix(in srgb,var(--fp-exh,#1fa5d6) 16%,transparent)}' +
+'.row .ricon.exh{position:relative;overflow:hidden}.row:not(.on) .ricon.exh::before,.row:not(.on) .ricon.exh::after{display:none}.row.on .ricon.exh svg{stroke:var(--fp-exh,#1fa5d6);color:var(--fp-exh,#1fa5d6)}.row.on .ricon.exh{background:color-mix(in srgb,var(--fp-exh,#1fa5d6) 16%,transparent)}' +
 '@keyframes fccExh{0%{opacity:0;transform:scale(1.15)}25%{opacity:.85}100%{opacity:0;transform:scale(.3)}}' +
 '@media (prefers-reduced-motion:reduce){.fp-exh::before,.ricon.exh::before{animation:none;opacity:.6;transform:scale(.7)}.fp-exh::after,.ricon.exh::after{display:none}}' +
 '@keyframes fpBreathe{0%,100%{opacity:0;transform:scale(.92)}50%{opacity:.9;transform:scale(1.08)}}' +
@@ -3908,7 +3908,7 @@ class FloorConsoleCard extends HTMLElement {
 '.area-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px;padding:6px 0 2px}' +
 '.area-cell{display:flex;flex-direction:column;align-items:center;gap:7px;border:none;background:none;color:inherit;font:inherit;cursor:pointer;padding:2px 0;}' +
 '.area-cell .icon{position:relative;width:54px;height:54px;border-radius:15px;background:color-mix(in srgb,var(--accent) 10%,transparent);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;}' +
-'.area-cell .icon svg{width:24px;height:24px;stroke:var(--accent-strong)}' +
+'.area-cell .icon svg{width:24px;height:24px;stroke:var(--accent-strong);color:var(--accent-strong)}' +
 '.area-cell.is-common .icon{border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:color-mix(in srgb,var(--accent) 16%,transparent)}' +
 '.area-cell .icon .livedot{position:absolute;top:-3px;right:-3px;width:12px;height:12px;border-radius:50%;background:var(--accent-strong);border:2px solid var(--surface-2);box-shadow:0 0 4px var(--accent-strong);}' +
 '.area-cell .name{font-size:.74rem;font-weight:600;color:var(--fg);text-align:center;line-height:1.2;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -3917,7 +3917,7 @@ class FloorConsoleCard extends HTMLElement {
 '.visitorbtn{width:100%;display:flex;align-items:center;gap:13px;padding:14px 16px;border-radius:16px;border:1px solid var(--alert);background:linear-gradient(160deg, color-mix(in srgb,var(--alert) 20%,transparent) 0%, color-mix(in srgb,var(--alert) 8%,transparent) 100%);color:var(--fg);font:inherit;text-align:left;cursor:pointer;animation:visitorPulse 1.8s ease-in-out infinite;}' +
 '@keyframes visitorPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--alert) 35%,transparent)}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--alert) 0%,transparent)}}' +
 '.visitorbtn .icon{flex:none;width:50px;height:50px;border-radius:14px;background:color-mix(in srgb,var(--alert) 22%,transparent);display:flex;align-items:center;justify-content:center}' +
-'.visitorbtn .icon svg{width:26px;height:26px;stroke:var(--alert)}' +
+'.visitorbtn .icon svg{width:26px;height:26px;stroke:var(--alert);color:var(--alert)}' +
 '.visitorbtn .plabel{flex:1;min-width:0}' +
 '.visitorbtn .plabel b{display:block;font-size:1.1rem;font-weight:600;color:var(--alert)}' +
 '.visitorbtn .plabel span{display:block;font-size:.78rem;color:var(--fg-dim)}' +
@@ -3934,7 +3934,7 @@ class FloorConsoleCard extends HTMLElement {
 '.sheet-grab{width:36px;height:4px;border-radius:99px;background:var(--line);margin:4px auto 10px}' +
 '.sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:4px}' +
 '.sheet-head .icon{width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--accent) 14%,transparent);display:flex;align-items:center;justify-content:center;flex:none}' +
-'.sheet-head .icon svg{width:18px;height:18px;stroke:var(--accent-strong)}' +
+'.sheet-head .icon svg{width:18px;height:18px;stroke:var(--accent-strong);color:var(--accent-strong)}' +
 '.sheet-titles{flex:1;min-width:0}' +
 '.sheet-titles h3{font-size:1.1rem;color:var(--fg)}' +
 '.sheet-titles p{margin:2px 0 0;font-size:.74rem;color:var(--fg-dim)}' +
@@ -3997,7 +3997,7 @@ class FloorConsoleCard extends HTMLElement {
 '.gatecard .gatebtn{background:color-mix(in srgb,var(--alert) 12%,var(--surface))}' +
 '.occcam{position:relative;background:#000;border-top:1px solid var(--line)}' +
 '.camexp{position:absolute;inset:0;z-index:3;width:100%;height:100%;border:0;padding:0;background:transparent;cursor:pointer}' +
-'.camexp svg{position:absolute;right:8px;bottom:8px;width:26px;height:26px;padding:5px;box-sizing:border-box;border-radius:8px;background:rgba(0,0,0,.55);stroke:#fff}' +
+'.camexp svg{position:absolute;right:8px;bottom:8px;width:26px;height:26px;padding:5px;box-sizing:border-box;border-radius:8px;background:rgba(0,0,0,.55);stroke:#fff;color:#fff}' +
 '.occcam.shrunk{aspect-ratio:auto!important;height:var(--cam-h);--cam-fit:cover}' +
 '.app.panel .occcam{aspect-ratio:auto!important;height:150px;--cam-fit:cover}' +
 '.app.panel .occcam.shrunk{height:var(--cam-h)}' +
@@ -4062,7 +4062,7 @@ class FloorConsoleCard extends HTMLElement {
 '.quickactions{flex:none;display:flex;gap:8px}' +
 '.qa-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;cursor:pointer;touch-action:none;}' +
 '.qa-btn .icon{width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--accent) 10%,transparent);display:flex;align-items:center;justify-content:center}' +
-'.qa-btn .icon svg{width:18px;height:18px;stroke:var(--accent-strong)}' +
+'.qa-btn .icon svg{width:18px;height:18px;stroke:var(--accent-strong);color:var(--accent-strong)}' +
 '.qa-btn .lbl{font-size:.8rem;font-weight:600}' +
 '.qa-btn .sub{font-size:.62rem;color:var(--fg-dim)}' +
 '.qa-btn.on .icon{background:color-mix(in srgb,var(--accent) 30%,transparent)}' +
@@ -4071,15 +4071,15 @@ class FloorConsoleCard extends HTMLElement {
 '.qa-btn.armed .sub{color:var(--alert);font-weight:600}' +
 '.qa-btn.qa-alarm{border-color:color-mix(in srgb,var(--alert) 40%,transparent)}' +
 '.qa-btn.qa-alarm .icon{background:color-mix(in srgb,var(--alert) 14%,transparent)}' +
-'.qa-btn.qa-alarm .icon svg{stroke:var(--alert)}' +
+'.qa-btn.qa-alarm .icon svg{stroke:var(--alert);color:var(--alert)}' +
 '.qa-btn.qa-alarm.holding{background:color-mix(in srgb,var(--alert) 10%,transparent)}' +
 '.note{font-size:.72rem;color:var(--fg-dim);background:color-mix(in srgb,var(--fg) 3%,transparent);border:1px dashed var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}' +
 '.row{display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line);cursor:pointer}' +
 '.row:last-child{border-bottom:none}' +
 '.row .ricon{flex:none;width:26px;height:26px;border-radius:9px;background:color-mix(in srgb,var(--fg) 4%,transparent);display:flex;align-items:center;justify-content:center}' +
-'.row .ricon svg{width:15px;height:15px;stroke:var(--fg-dim)}' +
+'.row .ricon svg{width:15px;height:15px;stroke:var(--fg-dim);color:var(--fg-dim)}' +
 '.row.on .ricon{background:color-mix(in srgb,var(--accent) 18%,transparent)}' +
-'.row.on .ricon svg{stroke:var(--accent-strong)}' +
+'.row.on .ricon svg{stroke:var(--accent-strong);color:var(--accent-strong)}' +
 '.row .rlabel{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;overflow:hidden}' +
 '.row .rlabel b{flex:none;white-space:nowrap;font-size:.85rem;font-weight:600;color:var(--fg)}' +
 '.row .rlabel span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.7rem;color:var(--fg-dim)}' +
@@ -4088,14 +4088,14 @@ class FloorConsoleCard extends HTMLElement {
 '.dev-tile{flex:1;min-width:0;display:flex;align-items:center;border-radius:14px;border:1px solid var(--line);background:var(--surface)}' +
 '.dev-tile.on{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:var(--accent)}' +
 '.dev-main{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 4px 8px 10px;border:none;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}' +
-'.dev-main svg{width:20px;height:20px;stroke:var(--fg-dim);flex:none}' +
-'.dev-tile.on .dev-main svg{stroke:var(--accent-strong)}' +
+'.dev-main svg{width:20px;height:20px;stroke:var(--fg-dim);flex:none;color:var(--fg-dim)}' +
+'.dev-tile.on .dev-main svg{stroke:var(--accent-strong);color:var(--accent-strong)}' +
 '.dev-main .dl{min-width:0;display:flex;flex-direction:column}' +
 '.dev-main b{font-size:.82rem;font-weight:700;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
 '.dev-main .ds{font-size:.66rem;color:var(--fg-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
 '.appl-bar{flex-wrap:wrap}.appl-tile{flex:1 1 calc(50% - 4px)}.appl-tile .dev-main{padding:9px 10px}' +
 '.dev-tile.on .ds{color:var(--accent-strong)}' +
-'.lock-tile.unlk{background:color-mix(in srgb,var(--alert) 18%,transparent);border-color:var(--alert)}.lock-tile.unlk .dev-main svg,.lock-tile.unlk .ds{stroke:var(--alert);color:var(--alert)}.lock-tile .dev-main svg{stroke:var(--on)}.lock-tile.unlk .dev-main svg{stroke:var(--alert)}.lock-tile.unk .ds{color:var(--alert)}.lock-btn{flex:none;align-self:center;margin:0 6px;padding:6px 14px;border-radius:999px;border:none;background:var(--alert);color:#fff;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer}.lock-btn[hidden]{display:none}.lk-head{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}.lk-head.unlk{background:color-mix(in srgb,var(--alert) 18%,transparent);border-color:var(--alert)}.lk-head b{flex:1;font-size:.9rem}.lk-ico svg{width:22px;height:22px;stroke:var(--on)}.lk-head.unlk .lk-ico svg{stroke:var(--alert)}.lk-row{display:flex;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:.84rem}.lk-row small{display:flex;gap:8px;color:var(--fg-dim);font-size:.74rem;font-variant-numeric:tabular-nums;white-space:nowrap}.lk-d{min-width:4.6em;text-align:right}.lk-t{min-width:5em;text-align:right}.lk-row.alarm{color:var(--alert)}.lock-tile .ds:empty{display:none}' +
+'.lock-tile.unlk{background:color-mix(in srgb,var(--alert) 18%,transparent);border-color:var(--alert)}.lock-tile.unlk .dev-main svg,.lock-tile.unlk .ds{stroke:var(--alert);color:var(--alert)}.lock-tile .dev-main svg{stroke:var(--on);color:var(--on)}.lock-tile.unlk .dev-main svg{stroke:var(--alert);color:var(--alert)}.lock-tile.unk .ds{color:var(--alert)}.lock-btn{flex:none;align-self:center;margin:0 6px;padding:6px 14px;border-radius:999px;border:none;background:var(--alert);color:#fff;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer}.lock-btn[hidden]{display:none}.lk-head{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}.lk-head.unlk{background:color-mix(in srgb,var(--alert) 18%,transparent);border-color:var(--alert)}.lk-head b{flex:1;font-size:.9rem}.lk-ico svg{width:22px;height:22px;stroke:var(--on);color:var(--on)}.lk-head.unlk .lk-ico svg{stroke:var(--alert);color:var(--alert)}.lk-row{display:flex;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:.84rem}.lk-row small{display:flex;gap:8px;color:var(--fg-dim);font-size:.74rem;font-variant-numeric:tabular-nums;white-space:nowrap}.lk-d{min-width:4.6em;text-align:right}.lk-t{min-width:5em;text-align:right}.lk-row.alarm{color:var(--alert)}.lock-tile .ds:empty{display:none}' +
 '.dev-more{flex:none;width:34px;align-self:stretch;border:none;border-left:1px solid var(--line);background:none;color:var(--fg-dim);font:inherit;font-size:1.1rem;cursor:pointer;border-radius:0 14px 14px 0}' +
 '.master-toggle.curtain-tile .n{font-family:inherit;font-weight:600}' +
 '.master-toggle.curtain-tile{padding:0;gap:0;overflow:hidden}' +
@@ -4127,7 +4127,7 @@ class FloorConsoleCard extends HTMLElement {
 '.cam-bar{display:flex;flex-wrap:wrap;gap:14px;margin-top:4px;padding:10px 2px 0;border-top:1px solid var(--line)}' +
 '.cam-btn{display:flex;flex-direction:column;align-items:center;gap:6px;width:72px;border:none;background:none;color:inherit;font:inherit;cursor:pointer;padding:0}' +
 '.cam-btn .circle{width:48px;height:48px;border-radius:50%;background:color-mix(in srgb,var(--info) 16%,transparent);border:1px solid color-mix(in srgb,var(--info) 45%,transparent);display:flex;align-items:center;justify-content:center}' +
-'.cam-btn .circle svg{width:22px;height:22px;stroke:var(--info)}' +
+'.cam-btn .circle svg{width:22px;height:22px;stroke:var(--info);color:var(--info)}' +
 '.cam-btn .l{font-size:.68rem;font-weight:600;color:var(--fg-dim);text-align:center;line-height:1.2}' +
 '.cam-btn:active .circle{transform:scale(0.92)}' +
 '.chevtxt{flex:none;color:var(--fg-dim);font-size:1.1rem}' +
@@ -4174,13 +4174,13 @@ class FloorConsoleCard extends HTMLElement {
 '<g id="i-frame" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 14l2.5-3 2 2.2L16 9.5l2 3.5"/></g>' +
 '<g id="i-balcony" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16"/><path d="M4 9v10M20 9v10"/><path d="M7 12v7M10.3 12v7M13.7 12v7M17 12v7"/></g>' +
 '<g id="i-bulb" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.2 11.1c.4.3.7.8.7 1.3V16h5v-.6c0-.5.3-1 .7-1.3A6 6 0 0 0 12 3z"/></g>' +
-'<g id="i-curtain" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16"/><path d="M7 4c0 6-2 9-2 16M12 4c1.5 6 .5 9 0 16M17 4c0 6 2 9 2 16"/></g>' +
-'<g id="i-ac" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="6" rx="2"/><path d="M6 15v2M10 15v3M14 15v2M18 15v3"/></g>' +
+'<g id="i-curtain" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h19"/><path fill="currentColor" stroke="none" d="M3.5 4h7c-1 6-3.5 11-7 16.5z"/><path fill="currentColor" stroke="none" d="M20.5 4h-7c1 6 3.5 11 7 16.5z"/></g>' +
+'<g id="i-ac" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"/></g>' +
 '<g id="i-gate" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V7l9-4 9 4v14"/><path d="M3 21h18"/><path d="M9 21v-7h6v7"/></g>' +
 '<g id="i-shield" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></g>' +
 '<g id="i-vacuum" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="2"/><path d="M12 6V3"/></g>' +
 '<g id="i-exhaust" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="12" r="6" stroke-dasharray="3 2.4"/><path d="M12 2.5v3M12 21.5v-3M2.5 12h3M21.5 12h-3"/></g>' +
-'<g id="i-fan" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.4"/><path d="M12 10.6C10 8 8.5 5.5 10 3.5 11.5 1.5 14 3 12 10.6zM13.4 12C16 10 18.5 8.5 20.5 10 22.5 11.5 21 14 13.4 12zM12 13.4C14 16 15.5 18.5 14 20.5 12.5 22.5 10 21 12 13.4zM10.6 12C8 14 5.5 15.5 3.5 14 1.5 12.5 3 10 10.6 12z"/></g>' +
+'<g id="i-fan" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" transform="rotate(0 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path fill="currentColor" stroke="none" transform="rotate(120 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path fill="currentColor" stroke="none" transform="rotate(240 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="2.6"/></g>' +
 '<g id="i-tree" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-6"/><path d="M12 15c-4 0-6-2.5-6-5.5S8.5 4 12 3c3.5 1 6 3.5 6 6.5S16 15 12 15z"/></g>' +
 '<g id="i-tv" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></g>' +
 '<g id="i-drop" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3.5 4.5 6 7.4 6 10.5a6 6 0 0 1-12 0C6 10.4 8.5 7.5 12 3z"/></g>' +
