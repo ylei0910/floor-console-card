@@ -3268,14 +3268,22 @@ class FloorConsoleCard extends HTMLElement {
   // sensor reported within `stale_minutes` (default 30) the station wins:
   //   temperature -> station; raining (the rain overlay's real-rain rule, or moisture on + any rain-total rise within 30 min) -> "rainy"; a forecast "rainy"/"pouring" the station
   //   does not confirm -> "cloudy"; a forecast "sunny" after sunset -> "clear-night".
-  // weather_station: { temperature (required), stale_minutes }
+  // weather_station: { temperature (required), stale_minutes, fresh_from: [more station sensors that prove it is alive] }
   _wxResolve(weather) {
     var h = this._hass, ws = (this._config || {}).weather_station;
     var temp = weather && weather.attributes && weather.attributes.temperature != null ? weather.attributes.temperature : "--";
     var state = weather ? weather.state : "";
     var st = ws && ws.temperature ? h.states[ws.temperature] : null, v = st ? parseFloat(st.state) : NaN;
     if (!st || isNaN(v)) return { temp: temp, state: state, station: false };
-    var ts = Math.max(Date.parse(st.last_updated) || 0, Date.parse(st.last_reported) || 0);
+    // fresh = ANY station sensor changed recently (a steady temperature alone keeps an old timestamp): the temperature, `fresh_from`
+    // and the sensors of the `rain` block (humidity, lux, wind, gust, total, rate)
+    var rcf = (this._config || {}).rain || {}, ids = [ws.temperature].concat(ws.fresh_from || [], [rcf.humidity, rcf.lux, rcf.wind, rcf.gust, rcf.total, rcf.rate, rcf.temperature]);
+    var ts = 0;
+    ids.forEach(function (id) {
+      var e = id && h.states[id];
+      if (!e || e.state === "unavailable" || e.state === "unknown") return;
+      ts = Math.max(ts, Date.parse(e.last_updated) || 0, Date.parse(e.last_reported) || 0);
+    });
     if (!ts || Date.now() - ts > (ws.stale_minutes || 30) * 60000) return { temp: temp, state: state, station: false };
     // "raining" for the badge is looser than the overlay's rule: the moisture sensor is on and the total rose (even 0.1 mm) in the last 30 min
     var rc = (this._config || {}).rain, moist = rc && rc.entity ? h.states[rc.entity] : null;
