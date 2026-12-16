@@ -852,6 +852,16 @@ function fccGlowTint(rgb, dark) {
 }
 
 // map pin corner badges (fan TL, AC TR, appliance BL, curtain BR): bold solid shapes that read at 10px (class f paths are filled), inline so they can differ from the sprite's line icons
+// exhaust rings drawn as SVG circles whose radius is animated: SVG antialiases between pixels, so they glide
+// on a desktop screen too (a CSS-scaled border steps from pixel to pixel at 1x)
+var FCC_FP_EXH_RINGS = (function () {
+  function ring(begin) {
+    return '<circle class="a" cx="15.5" cy="15.5" r="14.75" opacity="0">' +
+      '<animate attributeName="r" values="14.75;7.4" dur="2.4s" begin="' + begin + '" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines=".45 0 .55 1"/>' +
+      '<animate attributeName="opacity" values="0;.8;.35;0" keyTimes="0;.3;.85;1" dur="2.4s" begin="' + begin + '" repeatCount="indefinite"/></circle>';
+  }
+  return '<svg class="fp-exh" viewBox="0 0 31 31">' + ring("0s") + ring("1.2s") + '<circle class="s" cx="15.5" cy="15.5" r="11"/></svg>';
+})();
 var FCC_FP_BADGES = [
   ["fan", '<path class="f" transform="rotate(0 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path class="f" transform="rotate(120 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path class="f" transform="rotate(240 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><circle class="f" cx="12" cy="12" r="2.6"/>'],
   ["ac", '<path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"/>'],
@@ -862,7 +872,7 @@ var FCC_FP_BADGES = [
   ["exh", '<path d="M1.5 10h6.5M16 10h6.5" stroke-width="3.2"/><path d="M12 22c-2.2-2.2 2.2-3.8 0-6S14.2 12 12 10V3M8 7l4-4 4 4"/><path d="M4.5 22c-1.6-1.8 1.6-3 0-5M19.5 22c-1.6-1.8 1.6-3 0-5"/>']
 ].map(function (b) {
   // the exhaust's inward rings sit on its own badge, not round the whole room pin
-  return '<i class="fp-d fp-d-' + b[0] + '"><svg viewBox="0 0 24 24">' + b[1] + '</svg>' + (b[0] === "exh" ? '<i class="fp-exh"></i>' : '') + '</i>';
+  return '<i class="fp-d fp-d-' + b[0] + '"><svg viewBox="0 0 24 24">' + b[1] + '</svg>' + (b[0] === "exh" ? FCC_FP_EXH_RINGS : '') + '</i>';
 }).join("");
 var FCC_FP_LIGHT = { "fp-ground": "#e2dbd0", "fp-plinth": "#c9c0b2", "fp-wall": "#ffffff", "fp-wall-face": "#d6cdbf", "fp-wall-side": "#bdb2a1", "fp-room": "#e9dfcd", "fp-wet": "#d5dadd", "fp-wood": "#e0caab", "fp-terrace": "#dbcdb9", "fp-court": "#ddd4c2", "fp-grass": "#c4d0ab", "fp-verge": "#d6dbc8", "fp-pave": "#bcb8b1", "fp-cast": "rgba(70,55,35,.28)", "fp-stair": "#d9d6d1", "fp-step": "#4f4a44", "fp-line": "#bfb7ab", "fp-gate": "#2e2b29", "fp-gate-slat": "#55504b", "fp-gate-frame": "#f5f3ef", "fp-cup-top": "#b38d66", "fp-cup-face": "#9b7653", "fp-cup-side": "#7e5e41", "fp-glow": "255,190,100", "fp-fan": "#9b4fc8", "fp-exh": "#1fa5d6", "fp-pres": "#7cc0f0", "fp-ac": "#2e78d2", "fp-media": "#4a4540", "fp-curtain": "#d9a900", "fp-play": "#14a39a" };
 var FCC_FP_DARK = { "fp-ground": "#252220", "fp-plinth": "#151312", "fp-wall": "#6e665d", "fp-wall-face": "#4a443e", "fp-wall-side": "#38332f", "fp-room": "#37322c", "fp-wet": "#303336", "fp-wood": "#413529", "fp-terrace": "#2e2925", "fp-court": "#2b2723", "fp-grass": "#323d2a", "fp-verge": "#2a3224", "fp-pave": "#22201e", "fp-cast": "rgba(0,0,0,.55)", "fp-stair": "#4a4540", "fp-step": "#000000", "fp-line": "#2a2623", "fp-gate": "#1c1a19", "fp-gate-slat": "#4a4541", "fp-gate-frame": "#a6a199", "fp-cup-top": "#6a5240", "fp-cup-face": "#574334", "fp-cup-side": "#45352a", "fp-glow": "255,180,90", "fp-fan": "#c79cec", "fp-exh": "#6fcff0", "fp-pres": "#3f92d6", "fp-ac": "#78b0ef", "fp-media": "#ddd6cb", "fp-curtain": "#f0cc3e", "fp-play": "#3cc9bf" };
@@ -3869,17 +3879,15 @@ class FloorConsoleCard extends HTMLElement {
 // corner badges: solid colour with the device's icon in the surface colour (white by day, dark at night)
 '.fp-d{position:absolute;width:15px;height:15px;border-radius:50%;border:1.5px solid var(--surface);box-sizing:border-box;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25);opacity:0;transform:scale(.4);transition:opacity .25s,transform .25s}' +
 '.fp-d svg{width:10px;height:10px;fill:none;stroke:var(--surface);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.fp-d .f{fill:var(--surface);stroke:none}' +
-'.fp-d-fan{top:-6px;left:-6px;background:var(--fp-fan)}.fp-d-ac{top:-6px;right:-6px;background:var(--fp-ac)}.fp-d-media{bottom:-6px;left:-6px;background:var(--fp-media)}.fp-d-curtain{bottom:-6px;right:-6px;background:var(--fp-curtain)}.fp-d-play{top:-9px;left:50%;margin-left:-7.5px;background:var(--fp-play)}.fp-d-exh{bottom:-9px;left:50%;margin-left:-7.5px;background:var(--fp-exh,#1fa5d6)}' +
+'.fp-d-fan{top:-6px;left:-6px;background:var(--fp-fan)}.fp-d-ac{top:-6px;right:-6px;background:var(--fp-ac)}.fp-d-media{bottom:-6px;left:-6px;background:var(--fp-media)}.fp-d-curtain{bottom:-6px;right:-6px;background:var(--fp-curtain)}.fp-d-play{bottom:-9px;left:50%;margin-left:-7.5px;background:var(--fp-play)}.fp-d-exh{top:-9px;left:50%;margin-left:-7.5px;background:var(--fp-exh,#1fa5d6)}' +
 // exhaust fan: two rings contract into the icon, offset so the pull never stops
-'.fp-exh{position:absolute;inset:-9.5px;border-radius:50%;pointer-events:none;visibility:hidden}.fp-pin.run-exh .fp-exh{visibility:visible}' +
-'.fp-exh::before,.fp-exh::after,.ricon.exh::before,.ricon.exh::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--fp-exh,#1fa5d6);opacity:0;pointer-events:none;animation:fccExh 2s ease-in infinite}' +
-'.fp-exh::after,.ricon.exh::after{animation-delay:1s}' +
-// on the small badge the rings only travel from twice its size down to its edge (never over the icon), composited on the GPU so they glide instead of stepping
-'.fp-exh::before,.fp-exh::after{will-change:transform,opacity;backface-visibility:hidden;animation-name:fccExhB;animation-duration:2.4s;animation-timing-function:cubic-bezier(.45,0,.55,1)}.fp-exh::after{animation-delay:1.2s}' +
-'@keyframes fccExhB{0%{opacity:0;transform:scale(1)}30%{opacity:.8}85%{opacity:.35}100%{opacity:0;transform:scale(.5)}}' +
+'.fp-d .fp-exh{position:absolute;left:-9.5px;top:-9.5px;width:31px;height:31px;overflow:visible;pointer-events:none;display:none}.fp-pin.run-exh .fp-exh{display:block}' +
+'.fp-exh circle{fill:none;stroke:var(--fp-exh,#1fa5d6);stroke-width:1.5}.fp-exh .s{display:none;opacity:.6}' +
+'.ricon.exh::before,.ricon.exh::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--fp-exh,#1fa5d6);opacity:0;pointer-events:none;animation:fccExh 2s ease-in infinite}' +
+'.ricon.exh::after{animation-delay:1s}' +
 '.row .ricon.exh{position:relative;overflow:hidden}.row:not(.on) .ricon.exh::before,.row:not(.on) .ricon.exh::after{display:none}.row.on .ricon.exh svg{stroke:var(--fp-exh,#1fa5d6);color:var(--fp-exh,#1fa5d6)}.row.on .ricon.exh{background:color-mix(in srgb,var(--fp-exh,#1fa5d6) 16%,transparent)}' +
 '@keyframes fccExh{0%{opacity:0;transform:scale(1.15)}25%{opacity:.85}100%{opacity:0;transform:scale(.3)}}' +
-'@media (prefers-reduced-motion:reduce){.fp-exh::before,.ricon.exh::before{animation:none;opacity:.6;transform:scale(.7)}.fp-exh::after,.ricon.exh::after{display:none}}' +
+'@media (prefers-reduced-motion:reduce){.ricon.exh::before{animation:none;opacity:.6;transform:scale(.7)}.ricon.exh::after{display:none}.fp-exh .a{display:none}.fp-exh .s{display:inline}}' +
 '.fp-pin.run-fan .fp-d-fan,.fp-pin.run-ac .fp-d-ac,.fp-pin.run-media .fp-d-media,.fp-pin.run-curtain .fp-d-curtain,.fp-pin.run-play .fp-d-play,.fp-pin.run-exh .fp-d-exh{opacity:1;transform:none}' +
 '.area-cell .icon ha-icon{--mdc-icon-size:24px;color:var(--accent-strong);display:flex}.sheet-head .icon ha-icon{--mdc-icon-size:18px;color:var(--accent-strong);display:flex}' +
 '.radialtrigger-hint{margin-top:10px;font-size:.72rem;color:var(--fg-dim);text-align:center}' +
@@ -3963,7 +3971,7 @@ class FloorConsoleCard extends HTMLElement {
 '.app.lite .occitem.leaving{animation:occOutL .01s forwards!important}' +
 '.app.lite.pg-out-alerts .mapchipwrap,.app.lite.pg-in-alerts .mapchipwrap,.app.lite.pg-out-alerts .occwrap,.app.lite.pg-out-home .panelhead,.app.lite.pg-out-home .radialzone,.app.lite.pg-out-home .pgchipwrap,.app.lite.pg-in-alerts .occwrap,.app.lite.pg-in-home .panelhead,.app.lite.pg-in-home .radialzone,.app.lite.pg-in-home .pgchipwrap{animation:none!important}' +
 '.app.lite .visitorbtn::after{animation:none!important;opacity:.55}' +
-'.app.lite .fp-exh::before,.app.lite .ricon.exh::before{animation:none!important;opacity:.6;transform:scale(.7)}' +
+'.app.lite .fp-exh .a{display:none}.app.lite .fp-exh .s{display:inline}.app.lite .ricon.exh::before{animation:none!important;opacity:.6;transform:scale(.7)}' +
 '.app.vfit{min-height:0}' +
 '.app.lite .occitem.enter{animation:occInL .25s ease-out}' +
 '.app.lite .occitem.leaving{animation:occOutL .2s ease forwards}' +
@@ -3978,7 +3986,7 @@ class FloorConsoleCard extends HTMLElement {
 '.app.lite .fp .f-cast{filter:none}' +
 '.app.lite .fp-svg{shape-rendering:optimizeSpeed}' +
 '.app.lite .fp .f-dim,.app.lite .fp .f-glow,.app.lite .fp .f-accent,.app.lite .fp .f-div,.app.lite .fp .f-hit{transition:none}' +
-'.app.lite .fp-exh::after,.app.lite .ricon.exh::after{display:none}' +
+'.app.lite .ricon.exh::after{display:none}' +
 '.app.lite .talkbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(20,16,12,.82)}' +
 '.app.lite .cam-ph{filter:none;opacity:.5}' +
 '.app.lite .occupancylist{-webkit-mask-image:none;mask-image:none}' +
