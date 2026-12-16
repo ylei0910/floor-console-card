@@ -3871,9 +3871,12 @@ class FloorConsoleCard extends HTMLElement {
 '.fp-d svg{width:10px;height:10px;fill:none;stroke:var(--surface);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.fp-d .f{fill:var(--surface);stroke:none}' +
 '.fp-d-fan{top:-6px;left:-6px;background:var(--fp-fan)}.fp-d-ac{top:-6px;right:-6px;background:var(--fp-ac)}.fp-d-media{bottom:-6px;left:-6px;background:var(--fp-media)}.fp-d-curtain{bottom:-6px;right:-6px;background:var(--fp-curtain)}.fp-d-play{top:-9px;left:50%;margin-left:-7.5px;background:var(--fp-play)}.fp-d-exh{bottom:-9px;left:50%;margin-left:-7.5px;background:var(--fp-exh,#1fa5d6)}' +
 // exhaust fan: two rings contract into the icon, offset so the pull never stops
-'.fp-exh{position:absolute;inset:-5px;border-radius:50%;pointer-events:none;visibility:hidden}.fp-pin.run-exh .fp-exh{visibility:visible}' +
+'.fp-exh{position:absolute;inset:-9.5px;border-radius:50%;pointer-events:none;visibility:hidden}.fp-pin.run-exh .fp-exh{visibility:visible}' +
 '.fp-exh::before,.fp-exh::after,.ricon.exh::before,.ricon.exh::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid var(--fp-exh,#1fa5d6);opacity:0;pointer-events:none;animation:fccExh 2s ease-in infinite}' +
 '.fp-exh::after,.ricon.exh::after{animation-delay:1s}' +
+// on the small badge the rings only travel from twice its size down to its edge (never over the icon), composited on the GPU so they glide instead of stepping
+'.fp-exh::before,.fp-exh::after{will-change:transform,opacity;backface-visibility:hidden;animation-name:fccExhB;animation-duration:2.4s;animation-timing-function:cubic-bezier(.45,0,.55,1)}.fp-exh::after{animation-delay:1.2s}' +
+'@keyframes fccExhB{0%{opacity:0;transform:scale(1)}30%{opacity:.8}85%{opacity:.35}100%{opacity:0;transform:scale(.5)}}' +
 '.row .ricon.exh{position:relative;overflow:hidden}.row:not(.on) .ricon.exh::before,.row:not(.on) .ricon.exh::after{display:none}.row.on .ricon.exh svg{stroke:var(--fp-exh,#1fa5d6);color:var(--fp-exh,#1fa5d6)}.row.on .ricon.exh{background:color-mix(in srgb,var(--fp-exh,#1fa5d6) 16%,transparent)}' +
 '@keyframes fccExh{0%{opacity:0;transform:scale(1.15)}25%{opacity:.85}100%{opacity:0;transform:scale(.3)}}' +
 '@media (prefers-reduced-motion:reduce){.fp-exh::before,.ricon.exh::before{animation:none;opacity:.6;transform:scale(.7)}.fp-exh::after,.ricon.exh::after{display:none}}' +
