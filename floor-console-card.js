@@ -851,12 +851,12 @@ function fccGlowTint(rgb, dark) {
   return rgb.map(function (v) { return Math.max(0, Math.round(255 - (255 - v) * k)); });
 }
 
-// map pin corner badges (fan TL, AC TR, appliance BL, curtain BR); paths inline so the stroke can be thicker than the sprite's
+// map pin corner badges (fan TL, AC TR, appliance BL, curtain BR): bold solid shapes that read at 10px (class f paths are filled), inline so they can differ from the sprite's line icons
 var FCC_FP_BADGES = [
-  ["fan", '<circle cx="12" cy="12" r="1.4"/><path d="M12 10.6C10 8 8.5 5.5 10 3.5 11.5 1.5 14 3 12 10.6zM13.4 12C16 10 18.5 8.5 20.5 10 22.5 11.5 21 14 13.4 12zM12 13.4C14 16 15.5 18.5 14 20.5 12.5 22.5 10 21 12 13.4zM10.6 12C8 14 5.5 15.5 3.5 14 1.5 12.5 3 10 10.6 12z"/>'],
-  ["ac", '<rect x="3" y="6" width="18" height="6" rx="2"/><path d="M6 15v2M10 15v3M14 15v2M18 15v3"/>'],
-  ["media", '<path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>'],
-  ["curtain", '<path d="M4 4h16"/><path d="M7 4c0 6-2 9-2 16M12 4c1.5 6 .5 9 0 16M17 4c0 6 2 9 2 16"/>']
+  ["fan", '<path class="f" transform="rotate(0 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path class="f" transform="rotate(120 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path class="f" transform="rotate(240 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><circle class="f" cx="12" cy="12" r="2.6"/>'],
+  ["ac", '<path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"/>'],
+  ["media", '<path d="M8.5 2v5M15.5 2v5"/><path class="f" d="M4.5 7h15v4a7.5 7.5 0 0 1-15 0z"/><path d="M12 18v4"/>'],
+  ["curtain", '<path d="M2.5 3.5h19"/><path class="f" d="M3.5 4h7c-1 6-3.5 11-7 16.5z"/><path class="f" d="M20.5 4h-7c1 6 3.5 11 7 16.5z"/>']
 ].map(function (b) { return '<i class="fp-d fp-d-' + b[0] + '"><svg viewBox="0 0 24 24">' + b[1] + '</svg></i>'; }).join("");
 var FCC_FP_LIGHT = { "fp-ground": "#e2dbd0", "fp-plinth": "#c9c0b2", "fp-wall": "#ffffff", "fp-wall-face": "#d6cdbf", "fp-wall-side": "#bdb2a1", "fp-room": "#e9dfcd", "fp-wet": "#d5dadd", "fp-wood": "#e0caab", "fp-terrace": "#dbcdb9", "fp-court": "#ddd4c2", "fp-grass": "#c4d0ab", "fp-verge": "#d6dbc8", "fp-pave": "#bcb8b1", "fp-cast": "rgba(70,55,35,.28)", "fp-stair": "#d9d6d1", "fp-step": "#4f4a44", "fp-line": "#bfb7ab", "fp-gate": "#2e2b29", "fp-gate-slat": "#55504b", "fp-gate-frame": "#f5f3ef", "fp-cup-top": "#b38d66", "fp-cup-face": "#9b7653", "fp-cup-side": "#7e5e41", "fp-glow": "255,190,100", "fp-fan": "#9b4fc8", "fp-exh": "#1fa5d6", "fp-pres": "#7cc0f0", "fp-ac": "#2e78d2", "fp-media": "#4a4540", "fp-curtain": "#d9a900", "fp-play": "#14a39a" };
 var FCC_FP_DARK = { "fp-ground": "#252220", "fp-plinth": "#151312", "fp-wall": "#6e665d", "fp-wall-face": "#4a443e", "fp-wall-side": "#38332f", "fp-room": "#37322c", "fp-wet": "#303336", "fp-wood": "#413529", "fp-terrace": "#2e2925", "fp-court": "#2b2723", "fp-grass": "#323d2a", "fp-verge": "#2a3224", "fp-pave": "#22201e", "fp-cast": "rgba(0,0,0,.55)", "fp-stair": "#4a4540", "fp-step": "#000000", "fp-line": "#2a2623", "fp-gate": "#1c1a19", "fp-gate-slat": "#4a4541", "fp-gate-frame": "#a6a199", "fp-cup-top": "#6a5240", "fp-cup-face": "#574334", "fp-cup-side": "#45352a", "fp-glow": "255,180,90", "fp-fan": "#c79cec", "fp-exh": "#6fcff0", "fp-pres": "#3f92d6", "fp-ac": "#78b0ef", "fp-media": "#ddd6cb", "fp-curtain": "#f0cc3e", "fp-play": "#3cc9bf" };
@@ -3870,7 +3870,7 @@ class FloorConsoleCard extends HTMLElement {
 '.fp-pin .fp-ic{display:flex}.fp-pin ha-icon{--mdc-icon-size:16px;display:flex}.fp-pin .fp-ic svg{width:16px;height:16px;stroke:currentColor}' +
 // corner badges: solid colour with the device's icon in the surface colour (white by day, dark at night)
 '.fp-d{position:absolute;width:15px;height:15px;border-radius:50%;border:1.5px solid var(--surface);box-sizing:border-box;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25);opacity:0;transform:scale(.4);transition:opacity .25s,transform .25s}' +
-'.fp-d svg{width:10px;height:10px;fill:none;stroke:var(--surface);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}' +
+'.fp-d svg{width:10px;height:10px;fill:none;stroke:var(--surface);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.fp-d .f{fill:var(--surface);stroke:none}' +
 '.fp-d-fan{top:-6px;left:-6px;background:var(--fp-fan)}.fp-d-ac{top:-6px;right:-6px;background:var(--fp-ac)}.fp-d-media{bottom:-6px;left:-6px;background:var(--fp-media)}.fp-d-curtain{bottom:-6px;right:-6px;background:var(--fp-curtain)}' +
 // the ring breathes on every pin from when the map is drawn and only shows while
 // playing, so rings that come on at different times still breathe together
