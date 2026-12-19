@@ -1825,6 +1825,9 @@ class FloorConsoleCard extends HTMLElement {
       this._svc("climate", on ? "turn_off" : "turn_on", entity_id);
     } else if (domain === "input_boolean") {
       this._svc("input_boolean", "toggle", entity_id);
+    } else if (this._isSpeaker(entity_id)) {
+      // speakers (Sonos) can't be turned on/off, so a tap plays or pauses
+      this._svc("media_player", "media_play_pause", entity_id);
     } else {
       this._svc(domain, "toggle", entity_id);
     }
