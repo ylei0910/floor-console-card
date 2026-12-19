@@ -153,6 +153,7 @@ var FCC_I18N = {
     "fan": "风扇",
     "climate": "空调",
     "tv": "电视",
+    "speaker": "音响",
     "tap_view": "点击查看画面",
     "all_off": "全部关闭",
     "sep": "、",
@@ -332,6 +333,7 @@ var FCC_I18N = {
     "fan": "Fan",
     "climate": "A/C",
     "tv": "TV",
+    "speaker": "Speaker",
     "tap_view": "Tap to view",
     "all_off": "All off",
     "sep": ", ",
@@ -2030,7 +2032,10 @@ class FloorConsoleCard extends HTMLElement {
 
   _cleanName(n) { return String(n || "").replace(/\s*light ?bulb\d*$/i, "").trim(); }
 
+  _isSpeaker(id) { var st = this._hass.states[id]; return id.indexOf("media_player.") === 0 && !!st && !!st.attributes && st.attributes.device_class === "speaker"; }
+
   _iconFor(id, d, cfg) {
+    if (this._isSpeaker(id)) return "mdi:speaker";
     var base = { light: "i-bulb", fan: "i-fan", climate: "i-ac", media_player: "i-tv", cover: "i-curtain", vacuum: "i-vacuum" }[d] || "i-bulb";
     if (d !== "light") return base;
     var hints = cfg.icon_hints || [["chu_ju|ju_deng|gui", "i-cabinet"], ["chuang_lian", "i-curtain"], ["yang_tai", "i-balcony"], ["da_men", "i-door"]];
@@ -2044,6 +2049,7 @@ class FloorConsoleCard extends HTMLElement {
       var m = st && st.attributes && st.attributes.entity_id;
       return Array.isArray(m) ? this._t("bulbs", { n: m.length }) : this._t("single");
     }
+    if (this._isSpeaker(id)) return this._t("speaker");
     return { fan: this._t("fan"), climate: this._t("climate"), media_player: this._t("tv"), vacuum: this._t("vacuum") }[d] || "";
   }
 
@@ -2905,8 +2911,9 @@ class FloorConsoleCard extends HTMLElement {
     var masterRows = allRows.filter(function (r) { return r.master; });
     var isDev = function (r) { return a.pullout && r.entity && (r.entity.indexOf("fan.") === 0 || r.entity.indexOf("climate.") === 0 || r.entity.indexOf("media_player.") === 0 || r.entity.indexOf("vacuum.") === 0); };
     var tt = this._t.bind(this);
+    var self = this;
     var devRows = allRows.filter(isDev).map(function (r) {
-      return Object.assign({}, r, { dev: true, devLabel: r.entity.indexOf("vacuum.") === 0 || allRows.filter(function (x) { return x.entity && x.entity.split(".")[0] === r.entity.split(".")[0]; }).length > 1 ? r.label : ({ fan: tt("fan"), climate: tt("dev_ac"), media_player: tt("tv") }[r.entity.split(".")[0]]) });
+      return Object.assign({}, r, { dev: true, devLabel: r.entity.indexOf("vacuum.") === 0 || allRows.filter(function (x) { return x.entity && x.entity.split(".")[0] === r.entity.split(".")[0]; }).length > 1 ? r.label : ({ fan: tt("fan"), climate: tt("dev_ac"), media_player: self._isSpeaker(r.entity) ? tt("speaker") : tt("tv") }[r.entity.split(".")[0]]) });
     });
     var applRows = allRows.filter(function (r) { return r.appliance != null; });
     var plainRows = allRows.filter(function (r) { return !r.master && !r.camera && !r.curtain && !isDev(r) && r.appliance == null; });
