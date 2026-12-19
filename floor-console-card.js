@@ -1708,13 +1708,22 @@ class FloorConsoleCard extends HTMLElement {
   _svc(domain, service, entity_id, data) {
     this._hass.callService(domain, service, Object.assign({ entity_id }, data || {}));
   }
+  // a soundbar keeps reporting "playing" on its TV input after the TV is switched off: with
+  // entities.<speaker>.follows = [tv entities], that stale state counts as idle while every TV is off
+  _tvIdle(entity_id) {
+    var st = this._hass.states[entity_id], f = (((this._config || {}).entities || {})[entity_id] || {}).follows;
+    if (!st || !Array.isArray(f) || !f.length || !st.attributes) return false;
+    if (st.attributes.source !== "TV" && String(st.attributes.media_content_id || "").indexOf("x-sonos-htastream:") !== 0) return false;
+    var h = this._hass;
+    return f.every(function (id) { var t = h.states[id]; return !t || ["off", "unavailable", "unknown"].indexOf(t.state) !== -1; });
+  }
   _isOn(entity_id) {
     var st = this._hass.states[entity_id];
     if (!st) return false;
     // climate entities report their HVAC mode as the state ("cool", "dry", ...),
     // so anything other than off counts as on
     // a speaker (Sonos ...) never switches off, it idles between songs, so only playing / paused counts
-    if (entity_id.indexOf("media_player.") === 0 && st.attributes && st.attributes.device_class === "speaker") return ["playing", "paused", "buffering"].indexOf(st.state) !== -1;
+    if (entity_id.indexOf("media_player.") === 0 && st.attributes && st.attributes.device_class === "speaker") return !this._tvIdle(entity_id) && ["playing", "paused", "buffering"].indexOf(st.state) !== -1;
     if (entity_id.indexOf("climate.") === 0 || entity_id.indexOf("media_player.") === 0) return ["off", "unavailable", "unknown"].indexOf(st.state) === -1;
     // a vacuum is "on" while it is out cleaning or heading home
     if (entity_id.indexOf("vacuum.") === 0) return st.state === "cleaning" || st.state === "returning";
