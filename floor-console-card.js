@@ -174,6 +174,8 @@ var FCC_I18N = {
     "gate_off": "已关闭",
     "gate_btn_on": "关闭",
     "gate_confirm": "再点确认开启",
+    "gate_confirm_short": "确认",
+    "gate_keep": "保持门开",
     "zone_cam": "{z}监控",
     "controls": "控制",
     "group_n_on": "{n} 项已开启",
@@ -354,6 +356,8 @@ var FCC_I18N = {
     "gate_off": "Closed",
     "gate_btn_on": "Close",
     "gate_confirm": "Tap again to open",
+    "gate_confirm_short": "Confirm",
+    "gate_keep": "Keep open",
     "zone_cam": "{z} camera",
     "controls": "Controls",
     "group_n_on": "{n} on",
@@ -2104,7 +2108,7 @@ class FloorConsoleCard extends HTMLElement {
         curt[kd === "curtain" || kd === "sheer" ? kd : (gauze.test(id + " " + nameOf(id)) ? "sheer" : "curtain")].push(id);
         return;
       }
-      if (o.gate) { rows.push({ icon: o.icon || "i-gate", label: nameOf(id), gate: true, entity: id, cam: o.cam, trigger: o.trigger }); return; }
+      if (o.gate) { rows.push({ icon: o.icon || "i-gate", label: nameOf(id), gate: true, entity: id, cam: o.cam, trigger: o.trigger, keepOpen: o.keep_open }); return; }
       if (d === "lock") { rows.push({ icon: o.icon || "i-door", label: o.label || nameOf(id), lock: true, entity: id }); return; }
       if (d === "camera") { rows.push({ icon: "i-cctv", label: nameOf(id), sub: self._t("tap_view"), camera: id }); return; }
       // exhaust fan (a switch): breathing rings drawn inwards while it runs
@@ -2729,8 +2733,9 @@ class FloorConsoleCard extends HTMLElement {
       // status text); the button toggles `trigger` (defaults to `entity`,
       // e.g. a template switch that pulses the relay). Only the button
       // toggles; tapping the name opens the gate camera.
-      return '<div class="row gate' + (on ? " on" : "") + '" data-entity="' + r.entity + '" data-trigger="' + (r.trigger || r.entity) + '" data-gatecam="' + (r.cam || "") + '"' + (r.nonav ? ' data-nonav="1"' : "") + '><div class="ricon">' + this._icon(r.icon) + '</div>' +
+      return '<div class="row gate' + (on ? " on" : "") + '" data-entity="' + r.entity + '" data-trigger="' + (r.trigger || r.entity) + '" data-gatecam="' + (r.cam || "") + '"' + (r.nonav ? ' data-nonav="1"' : "") + (r.keepOpen ? ' data-keepopen="' + r.keepOpen + '"' : "") + '><div class="ricon">' + this._icon(r.icon) + '</div>' +
         '<div class="rlabel"><b>' + r.label + '</b><span class="gs">' + this._t(on ? "gate_on" : "gate_off") + '</span></div>' +
+        (r.keepOpen ? '<button class="gate-keep"><span class="gl">' + this._t("gate_keep") + '</span></button>' : "") +
         '<button class="gate-btn"><span class="gl">' + this._t(on ? "gate_btn_on" : "gate_btn_off") + '</span></button></div>';
     }
     return '<div class="row' + (on ? " on" : "") + '" data-entity="' + r.entity + '"><div class="ricon' + (r.exhaust ? " exh" : "") + '">' + this._icon(r.icon) + '</div>' +
@@ -2777,13 +2782,17 @@ class FloorConsoleCard extends HTMLElement {
 
   // THE gate button logic, shared by every place that has one (area list, camera
   // pop-ups, whatever comes next): opening takes a second tap (the button turns
-  // red and reads "tap again" for 4 s), closing is one tap.
-  _gateToggle(row, entity, trigger) {
-    var self = this, gl = row.querySelector(".gate-btn .gl");
+  // red and reads "tap again" for 4 s), closing is one tap. With
+  // entities.<gate>.keep_open = an input_boolean, the armed state also shows a
+  // "keep open" button next to the red one: it turns that boolean on before
+  // opening (an automation skips its auto-close while it is on), the red one
+  // turns it off, so a normal open always auto-closes.
+  _gateToggle(row, entity, trigger, keep) {
+    var self = this, gl = row.querySelector(".gate-btn .gl"), keepId = row.getAttribute("data-keepopen");
     if (!this._isOn(entity)) {
       if (!row._armed) {
         row._armed = true;
-        gl.textContent = this._t("gate_confirm");
+        gl.textContent = this._t(keepId ? "gate_confirm_short" : "gate_confirm");
         row.classList.add("armed");
         clearTimeout(row._armT);
         row._armT = setTimeout(function () { row._armed = false; row.classList.remove("armed"); gl.textContent = self._t(self._isOn(entity) ? "gate_btn_on" : "gate_btn_off"); }, 4000);
@@ -2793,6 +2802,7 @@ class FloorConsoleCard extends HTMLElement {
       row.classList.remove("armed");
       clearTimeout(row._armT);
       gl.textContent = this._t("gate_btn_off");
+      if (keepId) this._svc("input_boolean", keep ? "turn_on" : "turn_off", keepId);
     }
     var opening = !this._isOn(entity);
     this._toggle(trigger);
@@ -2871,6 +2881,11 @@ class FloorConsoleCard extends HTMLElement {
         row.querySelector(".gate-btn").addEventListener("click", function (e) {
           e.stopPropagation();
           self._gateToggle(row, gateEntity, trigger);
+        });
+        var keepBtn = row.querySelector(".gate-keep");
+        if (keepBtn) keepBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          if (row._armed) self._gateToggle(row, gateEntity, trigger, true);
         });
         row.addEventListener("click", function () {
           if (row.hasAttribute("data-nonav")) return;
@@ -3177,7 +3192,7 @@ class FloorConsoleCard extends HTMLElement {
       var id = e.entity, o = ents[id] || {}, d = id && id.split(".")[0];
       if (!id || !h.states[id]) return;
       var label = e.label || o.name || self._cleanName(h.states[id].attributes.friendly_name || id);
-      if (e.gate || o.gate) rows.push({ icon: e.icon || o.icon || "i-gate", label: label, gate: true, entity: id, trigger: o.trigger });
+      if (e.gate || o.gate) rows.push({ icon: e.icon || o.icon || "i-gate", label: label, gate: true, entity: id, trigger: o.trigger, keepOpen: e.keep_open || o.keep_open });
       else rows.push({ icon: e.icon || o.icon || self._iconFor(id, d, cfg), label: label, sub: o.sub != null ? o.sub : self._subFor(id, d), entity: id });
     });
     if (rows.length < 2) return rows;
@@ -4135,6 +4150,9 @@ class FloorConsoleCard extends HTMLElement {
 '.cg-chev{flex:none;width:18px;height:18px;stroke:var(--fg-dim);transition:transform .2s}' +
 '.cgroup.open .cg-chev{transform:rotate(180deg)}' +
 '.row.gate[data-nonav]{cursor:default}' +
+'.gate-keep{display:none;flex:none;align-items:center;margin-right:8px;padding:7px 14px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);background:transparent;color:var(--accent-strong);font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}' +
+'.row.gate.armed .gate-keep{display:flex}' +
+'.gate-keep:active{opacity:.8;transform:scale(0.96)}' +
 '.row.gate.armed .gate-btn{background:color-mix(in srgb,var(--alert) 22%,transparent);border-color:var(--alert);color:var(--alert)}' +
 '.gate-btn{flex:none;display:flex;align-items:center;gap:5px;padding:7px 14px;border-radius:999px;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 28%,transparent);color:var(--accent-strong);font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}' +
 '.gate-btn svg{width:15px;height:15px;stroke:currentColor;flex:none}' +
