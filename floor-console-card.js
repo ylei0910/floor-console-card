@@ -883,6 +883,7 @@ var FCC_FP_BADGES = [
 var FCC_FP_LIGHT = { "fp-ground": "#e2dbd0", "fp-plinth": "#c9c0b2", "fp-wall": "#ffffff", "fp-wall-face": "#d6cdbf", "fp-wall-side": "#bdb2a1", "fp-room": "#e9dfcd", "fp-wet": "#d5dadd", "fp-wood": "#e0caab", "fp-terrace": "#dbcdb9", "fp-court": "#ddd4c2", "fp-grass": "#c4d0ab", "fp-verge": "#d6dbc8", "fp-pave": "#bcb8b1", "fp-cast": "rgba(70,55,35,.28)", "fp-stair": "#d9d6d1", "fp-step": "#4f4a44", "fp-line": "#bfb7ab", "fp-gate": "#2e2b29", "fp-gate-slat": "#55504b", "fp-gate-frame": "#f5f3ef", "fp-cup-top": "#b38d66", "fp-cup-face": "#9b7653", "fp-cup-side": "#7e5e41", "fp-glow": "255,190,100", "fp-fan": "#9b4fc8", "fp-exh": "#1fa5d6", "fp-pres": "#7cc0f0", "fp-ac": "#2e78d2", "fp-media": "#4a4540", "fp-curtain": "#d9a900", "fp-play": "#14a39a" };
 var FCC_FP_DARK = { "fp-ground": "#252220", "fp-plinth": "#151312", "fp-wall": "#6e665d", "fp-wall-face": "#4a443e", "fp-wall-side": "#38332f", "fp-room": "#37322c", "fp-wet": "#303336", "fp-wood": "#413529", "fp-terrace": "#2e2925", "fp-court": "#2b2723", "fp-grass": "#323d2a", "fp-verge": "#2a3224", "fp-pave": "#22201e", "fp-cast": "rgba(0,0,0,.55)", "fp-stair": "#4a4540", "fp-step": "#000000", "fp-line": "#2a2623", "fp-gate": "#1c1a19", "fp-gate-slat": "#4a4541", "fp-gate-frame": "#a6a199", "fp-cup-top": "#6a5240", "fp-cup-face": "#574334", "fp-cup-side": "#45352a", "fp-glow": "255,180,90", "fp-fan": "#c79cec", "fp-exh": "#6fcff0", "fp-pres": "#3f92d6", "fp-ac": "#78b0ef", "fp-media": "#ddd6cb", "fp-curtain": "#f0cc3e", "fp-play": "#3cc9bf" };
 
+var FCC_RAIN_AVOID = "#fpMap,.badge,.occitem,.occupancybtn,.occcam,.pgchip,.mapchip,.radialtrigger,.qa-btn,.visitorbtn";
 /* ---- rain overlay (ported from the rain-demo-v2 prototype) ----
    fccRainFx(host, canvas, mist) -> { applyWeather, setStyle, resize, pause, resume, styles }
    Styles: glass | fall | bokeh | puddle | storm. Driven only by applyWeather() (WS90 station states).
@@ -1325,32 +1326,43 @@ class FloorConsoleCard extends HTMLElement {
     if (this._hass) this._rainUpdate();
     this._rainHold();
   }
-  // keep the rain behind the floor plan: cut the map's rounded rectangle out of the overlay so the
-  // plan stays crisp and the rain shows around it. Re-measured on map resize and on every hass tick while raining.
+  // keep the rain behind all content: cut every card/badge/camera/map rounded rectangle (FCC_RAIN_AVOID) out of the overlay
+  // so they stay crisp and the rain shows only in the gaps. Re-measured on map resize and on every hass tick while raining.
   _rainClip() {
     var box = this._root && this._root.getElementById("rainFx");
     if (!box || box.hidden) return;
-    var map = this._root.getElementById("fpMap");
-    if (map !== this._rainMapEl) {
-      if (this._rainMapRO) this._rainMapRO.disconnect();
-      this._rainMapEl = map;
-      if (map && window.ResizeObserver) {
-        this._rainMapRO = this._rainMapRO || new ResizeObserver(this._rainClip.bind(this));
-        this._rainMapRO.observe(map);
-      }
+    var root = this._root;
+    if (!this._rainRO && window.ResizeObserver) {
+      // content that appears/moves/animates (occupancy cards with the live camera, badges) must move its hole with it
+      this._rainRO = new ResizeObserver(this._rainClip.bind(this));
+      var rcb = this._rainClip.bind(this);
+      ["animationend", "transitionend", "animationcancel"].forEach(function (ev) { root.addEventListener(ev, rcb, true); });
+    }
+    var els = Array.prototype.slice.call(root.querySelectorAll(FCC_RAIN_AVOID));
+    if (this._rainRO) {
+      var seen = this._rainSeenEls || (this._rainSeenEls = new Set());
+      els.forEach(function (el) { if (!seen.has(el)) { seen.add(el); this._rainRO.observe(el); } }, this);
+      var ro = this._rainRO;
+      seen.forEach(function (el) { if (!el.isConnected) { seen.delete(el); ro.unobserve(el); } });
     }
     var W = this.clientWidth, H = this.clientHeight, key = "";
-    if (map && W && H) {
-      var hr = this.getBoundingClientRect(), r = map.getBoundingClientRect();
-      if (r.width > 4 && r.height > 4) {
+    if (W && H) {
+      var hr = this.getBoundingClientRect(), holes = "";
+      els.forEach(function (el) {
+        if (els.some(function (o) { return o !== el && o.contains(el); })) return;   // nested holes would cancel out under evenodd
+        var r = el.getBoundingClientRect();
+        if (r.width <= 4 || r.height <= 4) return;
         var x = Math.round(r.left - hr.left), y = Math.round(r.top - hr.top), w = Math.round(r.width), h = Math.round(r.height);
-        var rr = Math.min(parseFloat(getComputedStyle(map).borderTopLeftRadius) || 0, w / 2, h / 2);
-        key = "path(evenodd,'M0 0H" + W + "V" + H + "H0Z" +
-          "M" + (x + rr) + " " + y + "H" + (x + w - rr) + "A" + rr + " " + rr + " 0 0 1 " + (x + w) + " " + (y + rr) +
+        if (x >= W || y >= H || x + w <= 0 || y + h <= 0) return;
+        var cs = getComputedStyle(el), v = cs.borderTopLeftRadius, rr = parseFloat(v) || 0;
+        if (/%$/.test(v)) rr = Math.min(w, h) * rr / 100;
+        rr = Math.min(rr, w / 2, h / 2);
+        holes += "M" + (x + rr) + " " + y + "H" + (x + w - rr) + "A" + rr + " " + rr + " 0 0 1 " + (x + w) + " " + (y + rr) +
           "V" + (y + h - rr) + "A" + rr + " " + rr + " 0 0 1 " + (x + w - rr) + " " + (y + h) +
           "H" + (x + rr) + "A" + rr + " " + rr + " 0 0 1 " + x + " " + (y + h - rr) +
-          "V" + (y + rr) + "A" + rr + " " + rr + " 0 0 1 " + (x + rr) + " " + y + "Z')";
-      }
+          "V" + (y + rr) + "A" + rr + " " + rr + " 0 0 1 " + (x + rr) + " " + y + "Z";
+      });
+      if (holes) key = "path(evenodd,'M0 0H" + W + "V" + H + "H0Z" + holes + "')";
     }
     if (key === this._rainClipKey) return;
     this._rainClipKey = key;
