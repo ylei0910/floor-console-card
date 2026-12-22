@@ -204,6 +204,18 @@ var FCC_I18N = {
     "n_switches": "{n} 个开关",
     "alarm_title": "安防控制",
     "alarm_status": "家庭安防面板",
+    "wx_title": "天气",
+    "wx_station": "本地站",
+    "wx_forecast": "预报",
+    "wx_using": "使用中",
+    "wx_standby": "备用",
+    "wx_offline": "离线",
+    "wx_temp": "温度",
+    "wx_cond": "天气",
+    "wx_hum": "湿度",
+    "wx_wind": "风速",
+    "wx_lux": "光照",
+    "wx_uv": "紫外线",
     "w_clear-night": "晴朗夜",
     "w_sunny": "晴朗",
     "w_partlycloudy": "多云",
@@ -386,6 +398,18 @@ var FCC_I18N = {
     "n_switches": "{n} switches",
     "alarm_title": "Security",
     "alarm_status": "Home alarm panel",
+    "wx_title": "Weather",
+    "wx_station": "Local station",
+    "wx_forecast": "Forecast",
+    "wx_using": "In use",
+    "wx_standby": "Standby",
+    "wx_offline": "Offline",
+    "wx_temp": "Temperature",
+    "wx_cond": "Condition",
+    "wx_hum": "Humidity",
+    "wx_wind": "Wind",
+    "wx_lux": "Light",
+    "wx_uv": "UV index",
     "w_clear-night": "Clear night",
     "w_sunny": "Sunny",
     "w_partlycloudy": "Partly cloudy",
@@ -1717,6 +1741,7 @@ class FloorConsoleCard extends HTMLElement {
     if (this._themeName() !== this._config.theme && this._themeShown !== this._themeName()) { this._themeShown = this._themeName(); this._applyTheme(); }
     this._render();
     this._renderPanel();
+    if (this._wxOpen) this._renderWeatherSheet();
     this._rainUpdate();
     this._fitSoon();
   }
@@ -1885,11 +1910,12 @@ class FloorConsoleCard extends HTMLElement {
     }.bind(this));
     this._fpMount();
     $("badges").addEventListener("click", function (e) {
-      var badge = e.target.closest(".badge[data-list-sensor], .badge[data-power], .badge[data-appl], .badge[data-vac], .badge[data-more], .badge[data-persons], .badge[data-lock-alert]");
+      var badge = e.target.closest(".badge[data-list-sensor], .badge[data-power], .badge[data-appl], .badge[data-vac], .badge[data-more], .badge[data-persons], .badge[data-lock-alert], .badge[data-wx]");
       if (!badge) return;
       if (badge.hasAttribute("data-lock-alert")) { this._openLockSheet(badge.getAttribute("data-lock-alert"), true); return; }
       if (badge.hasAttribute("data-more")) { this._moreInfo(badge.getAttribute("data-more")); return; }
       if (badge.hasAttribute("data-persons")) { this._openPersonsSheet(); return; }
+      if (badge.hasAttribute("data-wx")) { this._openWeatherSheet(); return; }
       if (badge.hasAttribute("data-vac")) { this._moreInfo((this._config || {}).vacuum); return; }
       if (badge.hasAttribute("data-appl")) { this._openApplianceSheet(parseInt(badge.getAttribute("data-appl"), 10)); return; }
       if (badge.hasAttribute("data-power")) { this._openPowerSheet(); return; }
@@ -2603,6 +2629,50 @@ class FloorConsoleCard extends HTMLElement {
     }
   }
 
+  // Weather badge tap (only with `weather_station`): station and forecast side by side, the one the badge is showing
+  // highlighted in the badge's colour. A station that is down collapses to one "offline" row.
+  // weather_station: { temperature, humidity, wind_speed, illuminance, uv_index } (all but temperature optional)
+  _openWeatherSheet() {
+    this._openSheet({ name: this._t("wx_title"), icon: "i-moon", status: "", rows: [] });
+    this._wxOpen = true;
+    this._wxSheetHTML = "";
+    this._renderWeatherSheet();
+  }
+
+  _renderWeatherSheet() {
+    var h = this._hass, self = this, cfg = this._config || {}, ws = cfg.weather_station || {};
+    var weather = cfg.weather ? h.states[cfg.weather] : null, fa = (weather && weather.attributes) || {};
+    var wx = this._wxResolve(weather);
+    var cond = function (st) {
+      if (!st) return "—";
+      if (["clear-night", "sunny", "partlycloudy", "cloudy", "rainy"].indexOf(st) !== -1) return self._t("w_" + st);
+      return weather && h.formatEntityState ? h.formatEntityState(weather, st) : st;
+    };
+    var val = function (v, unit) {
+      if (v == null || v === "" || v === "unavailable" || v === "unknown") return "—";
+      return unit ? v + (unit === "%" || unit === "°" ? "" : " ") + unit : String(v);
+    };
+    var sensor = function (id) {
+      var st = id ? h.states[id] : null;
+      return st ? val(st.state, (st.attributes || {}).unit_of_measurement) : "—";
+    };
+    var card = function (cls, name, tag, rows) {
+      return '<div class="wx-card ' + cls + '"><h4>' + name + '<small>' + tag + '</small></h4>' + rows.map(function (r) {
+        return '<div class="wx-row"><span>' + self._t(r[0]) + '</span><b>' + r[1] + '</b></div>';
+      }).join("") + '</div>';
+    };
+    var forecast = card(wx.station ? "" : "active fcst", this._t("wx_forecast"), this._t(wx.station ? "wx_standby" : "wx_using"), [
+      ["wx_temp", val(fa.temperature, "°")], ["wx_cond", cond(weather && weather.state)], ["wx_hum", val(fa.humidity, "%")],
+      ["wx_wind", val(fa.wind_speed, fa.wind_speed_unit)]].concat(wx.station ? [["wx_lux", "—"]] : [], [["wx_uv", val(fa.uv_index)]]));
+    var html = wx.station
+      ? '<div class="wx-grid">' + card("active", this._t("wx_station"), this._t("wx_using"), [
+          ["wx_temp", val(wx.temp, "°")], ["wx_cond", cond(wx.state)], ["wx_hum", sensor(ws.humidity)],
+          ["wx_wind", sensor(ws.wind_speed)], ["wx_lux", sensor(ws.illuminance)], ["wx_uv", sensor(ws.uv_index)]]) + forecast + '</div>'
+      : '<div class="wx-card wx-off"><b>' + this._t("wx_station") + '</b><span>' + this._t("wx_offline") + '</span></div>' + forecast;
+    // only touch the DOM when a shown value changed
+    if (html !== this._wxSheetHTML) this._$("sheetBody").innerHTML = this._wxSheetHTML = html;
+  }
+
   _openEntityListSheet(sensorId, title, icon) {
     // Grouped by area, same as the demo — not a flat entity list. Matches
     // each "on" entity id back to the area it's defined under in _AREAS;
@@ -2932,6 +3002,7 @@ class FloorConsoleCard extends HTMLElement {
     this._currentArea = null;
     this._applOpen = null;
     this._lockSheet = null;
+    this._wxOpen = false;
     var $ = this._$;
     $("sheetBack").hidden = !a.back;
     this._backFn = a.back ? (typeof a.back === "function" ? a.back : this._openAreaList.bind(this)) : null;
@@ -3049,6 +3120,7 @@ class FloorConsoleCard extends HTMLElement {
     this._currentArea = null;
     this._applOpen = null;
     this._lockSheet = null;
+    this._wxOpen = false;
   }
 
   // Loading cover for a camera box until the live stream is really playing:
@@ -3357,7 +3429,7 @@ class FloorConsoleCard extends HTMLElement {
     var away = presence && presence.state !== "unavailable" && presence.state !== "unknown" ? presence.state === "off" : (!isNaN(zoneHome) && zoneHome < 1);
 
     var out = [];
-    if (weather) out.push('<span class="badge badge-static" style="--tone:var(' + (cfg.weather_station && !wx.station ? "--fcst" : "--info") + ')">' + this._icon("i-moon") + '<span>' + temp + '° ' + condLabel + '</span></span>');
+    if (weather) out.push('<span class="badge' + (cfg.weather_station ? '" data-wx="1"' : ' badge-static"') + ' style="--tone:var(' + (cfg.weather_station && !wx.station ? "--fcst" : "--info") + ')">' + this._icon("i-moon") + '<span>' + temp + '° ' + condLabel + '</span></span>');
     (cfg.badges || []).forEach(function (b) {
       var st = h.states[b.sensor];
       var n = this._floorIds(st).length;
@@ -3861,6 +3933,12 @@ class FloorConsoleCard extends HTMLElement {
 '.badge svg{width:15px;height:15px;stroke:currentColor;flex:none}' +
 '.badge .n{font-family:var(--font-mono);font-variant-numeric:tabular-nums}' +
 '.badge-static{cursor:default}' +
+'.wx-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
+'.wx-card{--c:var(--fg-dim);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);border-radius:14px;padding:10px 12px;background:var(--surface-2);min-width:0}' +
+'.wx-card.active{--c:var(--info);border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--surface-2))}.wx-card.active.fcst{--c:var(--fcst)}' +
+'.wx-card h4{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin:0 0 6px;font-size:.88rem;color:var(--c)}.wx-card h4 small{font-size:.72rem;font-weight:500}' +
+'.wx-row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:.82rem;color:var(--fg-dim);white-space:nowrap}.wx-row b{color:var(--fg)}' +
+'.wx-off{display:flex;justify-content:space-between;margin-bottom:10px;font-size:.88rem;color:var(--fg-dim)}' +
 '.appl-info{margin-bottom:8px}' +
 '.pp-map{height:200px;border-radius:14px;overflow:hidden;margin-bottom:10px;border:1px solid var(--line);isolation:isolate}' +
 '.app.panel .pp-map{height:130px}' +
