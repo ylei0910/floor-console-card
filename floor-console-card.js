@@ -266,6 +266,8 @@ var FCC_I18N = {
     "vs_returning": "回充中",
     "vs_idle": "待命",
     "vs_paused": "已暂停",
+    "sp_playing": "播放中",
+    "sp_paused": "已暂停",
     "vs_error": "故障",
     "away": "离家",
     "persons_title": "家人位置",
@@ -460,6 +462,8 @@ var FCC_I18N = {
     "vs_returning": "Returning",
     "vs_idle": "Idle",
     "vs_paused": "Paused",
+    "sp_playing": "Playing",
+    "sp_paused": "Paused",
     "vs_error": "Error",
     "away": "Away",
     "persons_title": "Family",
@@ -1766,8 +1770,8 @@ class FloorConsoleCard extends HTMLElement {
     if (!st) return false;
     // climate entities report their HVAC mode as the state ("cool", "dry", ...),
     // so anything other than off counts as on
-    // a speaker (Sonos ...) never switches off, it idles between songs, so only playing / paused counts
-    if (entity_id.indexOf("media_player.") === 0 && st.attributes && st.attributes.device_class === "speaker") return !this._tvIdle(entity_id) && ["playing", "paused", "buffering"].indexOf(st.state) !== -1;
+    // a speaker (Sonos ...) never switches off, it idles or stays "paused" for hours, so only real playback counts
+    if (entity_id.indexOf("media_player.") === 0 && st.attributes && st.attributes.device_class === "speaker") return !this._tvIdle(entity_id) && ["playing", "buffering"].indexOf(st.state) !== -1;
     if (entity_id.indexOf("climate.") === 0 || entity_id.indexOf("media_player.") === 0) return ["off", "unavailable", "unknown"].indexOf(st.state) === -1;
     // a vacuum is "on" while it is out cleaning or heading home
     if (entity_id.indexOf("vacuum.") === 0) return st.state === "cleaning" || st.state === "returning";
@@ -1858,7 +1862,7 @@ class FloorConsoleCard extends HTMLElement {
     if (ul) parts.push(ul.text);
     return parts.join(" · ");
   }
-  // status text under a pulled-out device tile (vacuums report their real state)
+  // status text under a pulled-out device tile (vacuums report their real state, speakers playing / paused / off)
   _devStatus(entity_id) {
     var st = this._hass.states[entity_id];
     if (entity_id.indexOf("vacuum.") === 0 && st) {
@@ -1866,6 +1870,7 @@ class FloorConsoleCard extends HTMLElement {
       var txt = this._t(key);
       return txt === key ? st.state : txt;
     }
+    if (this._isSpeaker(entity_id)) return this._t(this._isOn(entity_id) ? "sp_playing" : st.state === "paused" && !this._tvIdle(entity_id) ? "sp_paused" : "off");
     return this._t(this._isOn(entity_id) ? "on" : "off");
   }
   _toggle(entity_id) {
