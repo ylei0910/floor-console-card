@@ -158,6 +158,7 @@ var FCC_I18N = {
     "all_off": "全部关闭",
     "sep": "、",
     "on_list": "{names}开启中",
+    "on_list_gate": "{names}已开启",
     "n_devices": "{n} 个设备",
     "other": "其他",
     "nothing_on": "目前没有开启的设备。",
@@ -176,6 +177,7 @@ var FCC_I18N = {
     "gate_confirm": "再点确认开启",
     "gate_confirm_short": "确认",
     "gate_keep": "保持门开",
+    "gate_open_btn": "开启大门", "gate_close_btn": "关闭大门", "gate_sent": "指令已发送", "gate_paused": "自动关门已暂停", "gate_bell": "门铃", "just_now": "刚刚",
     "zone_cam": "{z}监控",
     "controls": "控制",
     "group_n_on": "{n} 项已开启",
@@ -352,6 +354,7 @@ var FCC_I18N = {
     "all_off": "All off",
     "sep": ", ",
     "on_list": "{names} on",
+    "on_list_gate": "{names} open",
     "n_devices": "{n} devices",
     "other": "Other",
     "nothing_on": "Nothing is on right now.",
@@ -370,6 +373,7 @@ var FCC_I18N = {
     "gate_confirm": "Tap again to open",
     "gate_confirm_short": "Confirm",
     "gate_keep": "Keep open",
+    "gate_open_btn": "Open gate", "gate_close_btn": "Close gate", "gate_sent": "Sent", "gate_paused": "auto-close paused", "gate_bell": "Doorbell", "just_now": "just now",
     "zone_cam": "{z} camera",
     "controls": "Controls",
     "group_n_on": "{n} on",
@@ -1936,8 +1940,11 @@ class FloorConsoleCard extends HTMLElement {
       var btn = e.target.closest(".occupancybtn");
       if (!btn) return;
       // gate_alert top row: one tap closes the open gate, no confirmation
-      if (btn.hasAttribute("data-gate")) this._svc("switch", "turn_off", this._config.gate_alert.entity);
-      else this._openZoneSheet(btn.getAttribute("data-zone"));
+      if (btn.hasAttribute("data-gate")) {
+        if (this._gateHoldT) return;
+        this._holdGate();
+        this._svc("switch", "turn_off", this._config.gate_alert.entity);
+      } else this._openZoneSheet(btn.getAttribute("data-zone"));
     }.bind(this));
     $("occupancyList").addEventListener("scroll", this._occMore.bind(this), { passive: true });
     $("occupancyList").addEventListener("animationend", function (e) {
@@ -2146,7 +2153,7 @@ class FloorConsoleCard extends HTMLElement {
         curt[kd === "curtain" || kd === "sheer" ? kd : (gauze.test(id + " " + nameOf(id)) ? "sheer" : "curtain")].push(id);
         return;
       }
-      if (o.gate) { rows.push({ icon: o.icon || "i-gate", label: nameOf(id), gate: true, entity: id, cam: o.cam, trigger: o.trigger, keepOpen: o.keep_open }); return; }
+      if (o.gate) { rows.push({ icon: o.icon || "i-gate", label: nameOf(id), gate: true, entity: id, cam: o.cam, trigger: o.trigger, keepOpen: o.keep_open, doorbell: o.doorbell }); return; }
       if (d === "lock") { rows.push({ icon: o.icon || "i-door", label: o.label || nameOf(id), lock: true, entity: id }); return; }
       if (d === "camera") { rows.push({ icon: "i-cctv", label: nameOf(id), sub: self._t("tap_view"), camera: id }); return; }
       // exhaust fan (a switch): breathing rings drawn inwards while it runs
@@ -2447,7 +2454,7 @@ class FloorConsoleCard extends HTMLElement {
   _areaStatus(a) {
     var onRows = a.rows.filter(function (r) { return this._isOn(r.entity); }.bind(this));
     if (!onRows.length) return this._t("all_off");
-    return this._t("on_list", { names: onRows.map(function (r) { return r.label; }).join(this._t("sep")) });
+    return this._t(onRows.length === 1 && onRows[0].gate ? "on_list_gate" : "on_list", { names: onRows.map(function (r) { return r.label; }).join(this._t("sep")) });
   }
 
   // Appliance (washer / dryer ...) badge: shown while the status sensor is in
@@ -2551,28 +2558,37 @@ class FloorConsoleCard extends HTMLElement {
   }
   // "since": a state's last_changed restarts at every HA restart, so read the
   // recorder history instead and ignore unavailable/unknown blips around restarts
-  _personSince(ids, body) {
-    var h = this._hass, self = this, DAYS = 7, now = Date.now();
-    if (!ids.length || !h.callWS) return;
-    h.callWS({ type: "history/history_during_period", start_time: new Date(now - DAYS * 864e5).toISOString(), end_time: new Date(now).toISOString(),
+  // -> { entity: start of its current state in ms, or null when longer than DAYS }
+  _statesSince(ids, DAYS) {
+    var h = this._hass, now = Date.now();
+    if (!ids.length || !h.callWS) return Promise.resolve({});
+    return h.callWS({ type: "history/history_during_period", start_time: new Date(now - DAYS * 864e5).toISOString(), end_time: new Date(now).toISOString(),
       entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false }).then(function (res) {
+      var out = {};
       ids.forEach(function (e) {
-        var cur = h.states[e].state, rows = (res[e] || []).filter(function (r) { return r.s !== "unavailable" && r.s !== "unknown"; });
-        var t = null, i = rows.length - 1;
+        var cur = h.states[e].state, rows = ((res || {})[e] || []).filter(function (r) { return r.s !== "unavailable" && r.s !== "unknown"; });
+        var i = rows.length - 1;
         while (i >= 0 && rows[i].s === cur) i--;
+        // the current state has no row of its own yet: unknown, not "longer than the window"
+        if (!rows.length || i === rows.length - 1) return;
         // run of the current state starts after rows[i]; reaching the window's start means "longer than the window"
-        var el = body.querySelector('.pp-row[data-pid="' + e + '"] small');
-        if (!el) return;
-        var where = el.getAttribute("data-where"), isHome = cur === "home", txt;
-        if (i < 0) txt = self._t(isHome ? "p_since_home" : "p_since_left", { d: self._t("dur_over", { d: DAYS }) });
-        else {
-          var lu = rows[i + 1].lu != null ? rows[i + 1].lu * 1000 : Date.parse(rows[i + 1].lc || rows[i + 1].last_changed);
-          if (isNaN(lu)) return;
-          txt = self._t(isHome ? "p_since_home" : "p_since_left", { d: self._fmtAgo(now - lu) });
-        }
-        el.textContent = where + " · " + txt;
+        if (i < 0) { out[e] = null; return; }
+        var lu = rows[i + 1].lu != null ? rows[i + 1].lu * 1000 : Date.parse(rows[i + 1].lc || rows[i + 1].last_changed);
+        if (!isNaN(lu)) out[e] = lu;
       });
-    }).catch(function () {});
+      return out;
+    }).catch(function () { return {}; });
+  }
+  _personSince(ids, body) {
+    var h = this._hass, self = this, DAYS = 7;
+    this._statesSince(ids, DAYS).then(function (since) {
+      ids.forEach(function (e) {
+        var el = body.querySelector('.pp-row[data-pid="' + e + '"] small');
+        if (!el || !(e in since)) return;
+        var d = since[e] === null ? self._t("dur_over", { d: DAYS }) : self._fmtAgo(Date.now() - since[e]);
+        el.textContent = el.getAttribute("data-where") + " · " + self._t(h.states[e].state === "home" ? "p_since_home" : "p_since_left", { d: d });
+      });
+    });
   }
   _ensureHaMap() {
     if (customElements.get("ha-map")) return Promise.resolve();
@@ -2810,6 +2826,17 @@ class FloorConsoleCard extends HTMLElement {
         '<span class="dl"><b>' + r.devLabel + '</b><span class="ds">' + this._devStatus(r.entity) + '</span></span></button>' +
         '<button class="dev-more" aria-label="' + this._t("details") + '">⋯</button></div>';
     }
+    if (r.gate && r.card) {
+      // Area sheet: the gate gets a card of its own on top, with a drawing of it.
+      // Same wiring as the gate row below; `doorbell` puts that camera beside the
+      // open button, and the confirm step swaps both buttons in place.
+      return '<div class="gate-wrap"><div class="row gate gate-card" data-entity="' + r.entity + '" data-trigger="' + (r.trigger || r.entity) + '" data-gatecam="' + (r.cam || "") + '"' + (r.keepOpen ? ' data-keepopen="' + r.keepOpen + '"' : "") + '>' +
+        '<div class="gc-scene"><i class="gc-house"></i><i class="gc-ground"></i><i class="gc-leaf l"><u></u><u></u></i><i class="gc-leaf r"><u></u><u></u></i><i class="gc-post l"></i><i class="gc-post r"></i></div>' +
+        '<div class="gc-info"><div class="rlabel"><b>' + r.label + '</b><span class="gs"></span></div><div class="gc-acts">' +
+        (r.doorbell ? '<button class="gate-bell" data-cam="' + r.doorbell + '" data-label="' + r.bellLabel + '">' + this._icon("i-cctv") + '<span>' + this._t("gate_bell") + '</span></button>' : "") +
+        (r.keepOpen ? '<button class="gate-keep"><span class="gl">' + this._t("gate_keep") + '</span></button>' : "") +
+        '<button class="gate-btn"><span class="gl"></span></button></div></div></div></div>';
+    }
     if (r.gate) {
       // Gate control: the row shows the entity's state (icon highlight +
       // status text); the button toggles `trigger` (defaults to `entity`,
@@ -2869,6 +2896,54 @@ class FloorConsoleCard extends HTMLElement {
   // "keep open" button next to the red one: it turns that boolean on before
   // opening (an automation skips its auto-close while it is on), the red one
   // turns it off, so a normal open always auto-closes.
+  _gateBtnText(row, on) {
+    var card = row.classList.contains("gate-card");
+    return this._t(on ? (card ? "gate_close_btn" : "gate_btn_on") : (card ? "gate_open_btn" : "gate_btn_off"));
+  }
+  // Gate card: status line, drawing and button. The gate only reports open or
+  // closed (a closing gate reads open until it is shut), so no "moving" state.
+  _paintGateCard(row, entity) {
+    var st = (this._hass.states[entity] || {}).state, gone = !st || st === "unavailable" || st === "unknown", on = this._isOn(entity);
+    var keepId = row.getAttribute("data-keepopen"), s = this._gateSince, txt = this._t(gone ? "lock_unavailable" : on ? "gate_on" : "gate_off");
+    // changed while on screen: the new state starts now
+    if (s && s.entity === entity && !gone && s.state !== st) { s.state = st; s.t = Date.now(); }
+    if (on && keepId && this._isOn(keepId)) txt += " · " + this._t("gate_paused");
+    else if (!gone && s && s.entity === entity && s.t !== undefined) {
+      var ms = Date.now() - s.t;
+      txt += " · " + (s.t === null ? this._t("dur_over", { d: 7 }) : ms < 60000 ? this._t("just_now") : this._fmtAgo(ms));
+    }
+    row.classList.toggle("on", on);
+    row.classList.toggle("gone", gone);
+    row.classList.toggle("night", ((FCC_THEMES[this._themeName()] || {}).vars || {})["color-scheme"] === "dark");
+    var gs = row.querySelector(".gs"), btn = row.querySelector(".gate-btn"), gl = btn.querySelector(".gl"), want = this._gateHoldT ? this._t("gate_sent") : this._gateBtnText(row, on);
+    if (gs.textContent !== txt) gs.textContent = txt;
+    btn.disabled = gone || !!this._gateHoldT;
+    if (!row._armed && gl.textContent !== want) gl.textContent = want;
+  }
+  // After a close command: 3 s in which neither the gate card nor the home alert sends another
+  _holdGate() {
+    var self = this, paint = function () {
+      var card = self._root.querySelector(".gate-card"), al = self._root.querySelector(".gatebtn .gclose");
+      if (card) self._paintGateCard(card, card.getAttribute("data-entity"));
+      if (al) al.textContent = self._t(self._gateHoldT ? "gate_sent" : "gate_btn_on");
+    };
+    clearTimeout(this._gateHoldT);
+    this._gateHoldT = setTimeout(function () { self._gateHoldT = null; paint(); }, 3000);
+    paint();
+  }
+  _initGateCard(container) {
+    var row = container.querySelector(".gate-card"), self = this;
+    if (!row) return;
+    var entity = row.getAttribute("data-entity"), rec = this._gateSince = { entity: entity, state: (this._hass.states[entity] || {}).state, t: undefined };
+    this._paintGateCard(row, entity);
+    if (!this._hass.states[entity]) return;
+    var asked = rec.state;
+    this._statesSince([entity], 7).then(function (since) {
+      if (self._gateSince !== rec || rec.state !== asked || !(entity in since)) return;
+      rec.t = since[entity];
+      self._paintGateCard(row, entity);
+    });
+  }
   _gateToggle(row, entity, trigger, keep) {
     var self = this, gl = row.querySelector(".gate-btn .gl"), keepId = row.getAttribute("data-keepopen");
     if (!this._isOn(entity)) {
@@ -2877,20 +2952,26 @@ class FloorConsoleCard extends HTMLElement {
         gl.textContent = this._t(keepId ? "gate_confirm_short" : "gate_confirm");
         row.classList.add("armed");
         clearTimeout(row._armT);
-        row._armT = setTimeout(function () { row._armed = false; row.classList.remove("armed"); gl.textContent = self._t(self._isOn(entity) ? "gate_btn_on" : "gate_btn_off"); }, 4000);
+        row._armT = setTimeout(function () { row._armed = false; row.classList.remove("armed"); gl.textContent = self._gateBtnText(row, self._isOn(entity)); }, 4000);
         return;
       }
       row._armed = false;
       row.classList.remove("armed");
       clearTimeout(row._armT);
-      gl.textContent = this._t("gate_btn_off");
+      gl.textContent = this._gateBtnText(row, false);
       if (keepId) this._svc("input_boolean", keep ? "turn_on" : "turn_off", keepId);
     }
     var opening = !this._isOn(entity);
+    // a second pulse stops a closing gate, so a double tap must not send one
+    if (!opening && row.classList.contains("gate-card")) {
+      if (this._gateHoldT) return;
+      this._holdGate();
+    }
     this._toggle(trigger);
     // opened from a list (no video of its own): the home screen's alert card
-    // shows the gate camera now, so just get out of the way
-    if (opening && !row.hasAttribute("data-nonav")) this._closeSheet();
+    // shows the gate camera now, so just get out of the way. The gate card does
+    // the same on close: the alert stays, with its video, until the gate is shut
+    if ((opening || row.classList.contains("gate-card")) && !row.hasAttribute("data-nonav")) this._closeSheet();
   }
 
   // expandable control: tap the header to open / close
@@ -2969,6 +3050,11 @@ class FloorConsoleCard extends HTMLElement {
           e.stopPropagation();
           if (row._armed) self._gateToggle(row, gateEntity, trigger, true);
         });
+        var bell = row.querySelector(".gate-bell");
+        if (bell) bell.addEventListener("click", function (e) {
+          e.stopPropagation();
+          self._openCameraSheet(bell.getAttribute("data-cam"), bell.getAttribute("data-label"));
+        });
         row.addEventListener("click", function () {
           if (row.hasAttribute("data-nonav")) return;
           // name area: live camera view (the visitor sheet already embeds it)
@@ -3018,6 +3104,13 @@ class FloorConsoleCard extends HTMLElement {
     var tb = a.talk ? '<div class="talkbar"><button class="talk-opt on" data-mode="watch">' + this._t("watch") + '</button><button class="talk-opt" data-mode="talk">' + this._t("talk") + '</button></div>' : "";
     if (a.embed) html += '<div class="embedwrap"><div class="sheet-embed' + (a.embed.streams ? '' : ' themed') + '" id="sheetEmbed"' + (a.ratio ? ' style="aspect-ratio:' + a.ratio + ';background:#000"' : '') + '></div>' + tb + '</div>';
     else html += tb;
+    // area sheet: the gate leaves the list for a card on top, and takes its doorbell camera along
+    var gateRow = a.pullout && allRows.filter(function (r) { return r.gate; })[0];
+    if (gateRow) {
+      var hs = this._hass.states, bellId = hs[gateRow.doorbell] ? gateRow.doorbell : "", bellRow = allRows.filter(function (r) { return bellId && r.camera === bellId; })[0];
+      allRows = allRows.filter(function (r) { return r !== gateRow && r !== bellRow; });
+      html += this._rowHTML(Object.assign({}, gateRow, { card: true, doorbell: bellId, bellLabel: bellRow ? bellRow.label : (bellId && hs[bellId].attributes.friendly_name) || this._t("gate_bell") }));
+    }
     var masterRows = allRows.filter(function (r) { return r.master; });
     var isDev = function (r) { return a.pullout && r.entity && (r.entity.indexOf("fan.") === 0 || r.entity.indexOf("climate.") === 0 || r.entity.indexOf("media_player.") === 0 || r.entity.indexOf("vacuum.") === 0); };
     var tt = this._t.bind(this);
@@ -3066,6 +3159,7 @@ class FloorConsoleCard extends HTMLElement {
     $("sheetBody").innerHTML = html;
     this._wireRows($("sheetBody"));
     this._wireGroups($("sheetBody"));
+    this._initGateCard($("sheetBody"));
     if (a.embed) this._mountEmbed($("sheetEmbed"), a.embed);
     this._setVideoSheet(!!(a.embed && a.embed.streams));
     if (a.talk) {
@@ -3885,6 +3979,7 @@ class FloorConsoleCard extends HTMLElement {
         if (lds && lds.textContent !== lt) lds.textContent = lt;
         return;
       }
+      if (row.classList.contains("gate-card")) { this._paintGateCard(row, entity); return; }
       var on = this._isOn(entity);
       row.classList.toggle("on", on);
       var gbtn = row.querySelector(".gate-btn");
@@ -4259,6 +4354,39 @@ class FloorConsoleCard extends HTMLElement {
 '.gate-btn svg{width:15px;height:15px;stroke:currentColor;flex:none}' +
 '.gate-btn:active{opacity:.8;transform:scale(0.96)}' +
 '.row.gate.on .gate-btn{background:color-mix(in srgb,var(--alert) 22%,transparent);border-color:var(--alert);color:var(--alert)}' +
+'.gate-wrap{container-type:inline-size;margin:2px 0 12px}' +
+'.row.gate-card{--gc-gate:#2e2b29;--gc-slat:#55504b;--gc-frame:#f5f3ef;--gc-post:#d6cdbf;--gc-cap:#fff;--gc-sky1:#dfe7ea;--gc-sky2:#f3ede1;--gc-pave:#c9c2b6;--gc-house:#e9dfcd;--gc-roof:#9b7653;--gc-lamp:#fff3d6;display:grid;grid-template-columns:clamp(96px,34cqw,132px) minmax(0,1fr);gap:14px;align-items:stretch;padding:12px;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:18px;background:var(--surface)}' +
+'.row.gate-card:last-child{border-bottom:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}' +
+'.row.gate-card.night{--gc-gate:#1c1a19;--gc-slat:#4a4541;--gc-frame:#a6a199;--gc-post:#4a443e;--gc-cap:#6e665d;--gc-sky1:#171c26;--gc-sky2:#2c2a2c;--gc-pave:#2b2723;--gc-house:#3a332b;--gc-roof:#241d17;--gc-lamp:#ffce85}' +
+'.row.gate-card.on,.row.gate-card.on:last-child{border-color:var(--alert)}' +
+'.gc-scene{position:relative;overflow:hidden;height:112px;border-radius:11px;background:linear-gradient(var(--gc-sky1),var(--gc-sky2) 78%)}' +
+'.gc-scene i{position:absolute;display:block}' +
+'.gc-ground{left:0;right:0;bottom:0;height:14%;background:var(--gc-pave)}' +
+'.gc-house{left:27%;right:27%;bottom:14%;height:44%;background:var(--gc-house)}' +
+'.gc-house::before{content:"";position:absolute;left:-7%;right:-7%;top:-8px;height:9px;background:var(--gc-roof);border-radius:2px}' +
+'.gc-house::after{content:"";position:absolute;left:16%;right:16%;bottom:0;height:62%;background:var(--gc-lamp);opacity:.6}' +
+'.gc-post{bottom:10%;width:7%;height:71%;background:var(--gc-post);border-top:5px solid var(--gc-cap);box-sizing:border-box}' +
+'.gc-post.l{right:90.5%}.gc-post.r{left:90.5%}' +
+'.gc-scene .gc-leaf{bottom:11%;height:62%;width:40.5%;display:flex}' +
+'.gc-leaf.l{left:9.5%}.gc-leaf.r{right:9.5%}' +
+'.gc-leaf u{flex:1;box-sizing:border-box;border:1.5px solid var(--gc-frame);background:repeating-linear-gradient(var(--gc-gate) 0 7px,var(--gc-slat) 7px 8.5px)}' +
+'.gc-leaf u:first-child{transform-origin:left}.gc-leaf u:last-child{transform-origin:right}' +
+'.gate-card.on .gc-leaf{width:9%}.gate-card.on .gc-leaf u:first-child{transform:skewY(16deg)}.gate-card.on .gc-leaf u:last-child{transform:skewY(-16deg)}' +
+'.gc-info{display:flex;flex-direction:column;justify-content:space-between;min-width:0}' +
+'.sheet-body .gate-card .rlabel{flex:none;flex-direction:column;align-items:flex-start;gap:5px}' +
+'.sheet-body .gate-card .rlabel b{font-family:var(--font-display);font-size:1.3rem;line-height:1.2}' +
+'.sheet-body .gate-card .rlabel .gs{box-sizing:border-box;max-width:100%;font-size:.8rem;line-height:1.4;position:relative;padding-left:14px}' +
+'.gate-card .gs::before{content:"";position:absolute;left:0;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--on)}' +
+'.sheet-body .gate-card.on .rlabel .gs{color:var(--alert);font-weight:600}.gate-card.on .gs::before{background:var(--alert)}.gate-card.gone .gs::before{background:var(--fg-dim)}' +
+'.gc-acts{display:flex;gap:8px}' +
+'.gate-card .gc-acts button{flex:1 1 0;justify-content:center;margin:0;padding:11px 4px;font-size:.86rem;white-space:nowrap}' +
+'.gate-bell{display:flex;align-items:center;gap:5px;border-radius:999px;border:1px solid color-mix(in srgb,var(--info) 45%,transparent);background:color-mix(in srgb,var(--info) 14%,transparent);color:var(--info);font:inherit;font-weight:700;cursor:pointer}' +
+'.gate-bell svg{width:17px;height:17px;flex:none;stroke:currentColor;color:inherit}' +
+'.gate-bell:active{opacity:.8;transform:scale(0.96)}' +
+'.row.gate-card.armed .gate-btn,.row.gate-card.on .gate-btn{background:var(--alert);border-color:var(--alert);color:var(--surface)}' +
+'.row.gate-card.armed[data-keepopen] .gate-bell{display:none}' +
+'.gate-card .gate-btn:disabled{opacity:.55;cursor:default;transform:none}' +
+'@container (min-width:560px){.row.gate-card{max-width:620px;box-sizing:border-box;grid-template-columns:200px minmax(0,1fr)}.gate-card .gc-acts .gate-bell,.gate-card .gc-acts .gate-keep{flex:0 0 120px}}' +
 '.master-bar{display:flex;gap:6px;margin-bottom:8px}' +
 '.master-toggle{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 4px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--accent-strong);font:inherit;font-size:.74rem;font-weight:700;white-space:nowrap;cursor:pointer}' +
 '.master-toggle svg{width:15px;height:15px;stroke:currentColor;flex:none}' +
