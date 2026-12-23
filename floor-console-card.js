@@ -209,8 +209,6 @@ var FCC_I18N = {
     "wx_title": "天气",
     "wx_station": "本地站",
     "wx_forecast": "预报",
-    "wx_using": "使用中",
-    "wx_standby": "备用",
     "wx_offline": "离线",
     "wx_temp": "温度",
     "wx_cond": "天气",
@@ -405,8 +403,6 @@ var FCC_I18N = {
     "wx_title": "Weather",
     "wx_station": "Local station",
     "wx_forecast": "Forecast",
-    "wx_using": "In use",
-    "wx_standby": "Standby",
     "wx_offline": "Offline",
     "wx_temp": "Temperature",
     "wx_cond": "Condition",
@@ -2672,16 +2668,16 @@ class FloorConsoleCard extends HTMLElement {
       var st = id ? h.states[id] : null;
       return st ? val(st.state, (st.attributes || {}).unit_of_measurement) : "—";
     };
-    var card = function (cls, name, tag, rows) {
-      return '<div class="wx-card ' + cls + '"><h4>' + name + '<small>' + tag + '</small></h4>' + rows.map(function (r) {
+    var card = function (cls, name, rows) {
+      return '<div class="wx-card ' + cls + '"><h4>' + name + '</h4>' + rows.map(function (r) {
         return '<div class="wx-row"><span>' + self._t(r[0]) + '</span><b>' + r[1] + '</b></div>';
       }).join("") + '</div>';
     };
-    var forecast = card(wx.station ? "" : "active fcst", this._t("wx_forecast"), this._t(wx.station ? "wx_standby" : "wx_using"), [
+    var forecast = card(wx.station ? "" : "active fcst", this._t("wx_forecast"), [
       ["wx_temp", val(fa.temperature, "°")], ["wx_cond", cond(weather && weather.state)], ["wx_hum", val(fa.humidity, "%")],
       ["wx_wind", val(fa.wind_speed, fa.wind_speed_unit)]].concat(wx.station ? [["wx_lux", "—"]] : [], [["wx_uv", val(fa.uv_index)]]));
     var html = wx.station
-      ? '<div class="wx-grid">' + card("active", this._t("wx_station"), this._t("wx_using"), [
+      ? '<div class="wx-grid">' + card("active", this._t("wx_station"), [
           ["wx_temp", val(wx.temp, "°")], ["wx_cond", cond(wx.state)], ["wx_hum", sensor(ws.humidity)],
           ["wx_wind", sensor(ws.wind_speed)], ["wx_lux", sensor(ws.illuminance)], ["wx_uv", sensor(ws.uv_index)]]) + forecast + '</div>'
       : '<div class="wx-card wx-off"><b>' + this._t("wx_station") + '</b><span>' + this._t("wx_offline") + '</span></div>' + forecast;
@@ -4031,9 +4027,9 @@ class FloorConsoleCard extends HTMLElement {
 '.wx-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
 '.wx-card{--c:var(--fg-dim);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);border-radius:14px;padding:10px 12px;background:var(--surface-2);min-width:0}' +
 '.wx-card.active{--c:var(--info);border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--surface-2))}.wx-card.active.fcst{--c:var(--fcst)}' +
-'.wx-card h4{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin:0 0 6px;font-size:.88rem;color:var(--c)}.wx-card h4 small{font-size:.72rem;font-weight:500}' +
+'.wx-card h4{margin:0 0 7px;padding-bottom:8px;border-bottom:1px solid color-mix(in srgb,var(--c) 35%,transparent);font-size:1.1rem;line-height:1.25;font-weight:700;color:var(--fg)}.wx-card.active h4{color:var(--c)}' +
 '.wx-row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:.82rem;color:var(--fg-dim);white-space:nowrap}.wx-row b{color:var(--fg)}' +
-'.wx-off{display:flex;justify-content:space-between;margin-bottom:10px;font-size:.88rem;color:var(--fg-dim)}' +
+'.wx-off{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:.88rem;color:var(--fg-dim)}.wx-off b{font-size:1.1rem;line-height:1.25;color:var(--fg)}' +
 '.appl-info{margin-bottom:8px}' +
 '.pp-map{height:200px;border-radius:14px;overflow:hidden;margin-bottom:10px;border:1px solid var(--line);isolation:isolate}' +
 '.app.panel .pp-map{height:130px}' +
