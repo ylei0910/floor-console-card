@@ -907,6 +907,8 @@ var FCC_FP_BADGES = [
 var FCC_FP_LIGHT = { "fp-ground": "#e2dbd0", "fp-plinth": "#c9c0b2", "fp-wall": "#ffffff", "fp-wall-face": "#d6cdbf", "fp-wall-side": "#bdb2a1", "fp-room": "#e9dfcd", "fp-wet": "#d5dadd", "fp-wood": "#e0caab", "fp-terrace": "#dbcdb9", "fp-court": "#ddd4c2", "fp-grass": "#c4d0ab", "fp-verge": "#d6dbc8", "fp-pave": "#bcb8b1", "fp-cast": "rgba(70,55,35,.28)", "fp-stair": "#d9d6d1", "fp-step": "#4f4a44", "fp-line": "#bfb7ab", "fp-gate": "#2e2b29", "fp-gate-slat": "#55504b", "fp-gate-frame": "#f5f3ef", "fp-cup-top": "#b38d66", "fp-cup-face": "#9b7653", "fp-cup-side": "#7e5e41", "fp-glow": "255,190,100", "fp-fan": "#9b4fc8", "fp-exh": "#1fa5d6", "fp-pres": "#7cc0f0", "fp-ac": "#2e78d2", "fp-media": "#4a4540", "fp-curtain": "#d9a900", "fp-play": "#14a39a" };
 var FCC_FP_DARK = { "fp-ground": "#252220", "fp-plinth": "#151312", "fp-wall": "#6e665d", "fp-wall-face": "#4a443e", "fp-wall-side": "#38332f", "fp-room": "#37322c", "fp-wet": "#303336", "fp-wood": "#413529", "fp-terrace": "#2e2925", "fp-court": "#2b2723", "fp-grass": "#323d2a", "fp-verge": "#2a3224", "fp-pave": "#22201e", "fp-cast": "rgba(0,0,0,.55)", "fp-stair": "#4a4540", "fp-step": "#000000", "fp-line": "#2a2623", "fp-gate": "#1c1a19", "fp-gate-slat": "#4a4541", "fp-gate-frame": "#a6a199", "fp-cup-top": "#6a5240", "fp-cup-face": "#574334", "fp-cup-side": "#45352a", "fp-glow": "255,180,90", "fp-fan": "#c79cec", "fp-exh": "#6fcff0", "fp-pres": "#3f92d6", "fp-ac": "#78b0ef", "fp-media": "#ddd6cb", "fp-curtain": "#f0cc3e", "fp-play": "#3cc9bf" };
 
+// forecast states the station's light reading may replace (fog, lightning, wind... are kept: light says nothing about them)
+const FCC_SKY_STATES = ["sunny", "clear-night", "partlycloudy", "cloudy", "rainy", "pouring", "lightning-rainy"];
 var FCC_RAIN_AVOID = "#fpMap,.badge,.occitem,.occupancybtn,.occcam,.pgchip,.mapchip,.radialtrigger,.qa-btn,.visitorbtn";
 /* ---- rain overlay (ported from the rain-demo-v2 prototype) ----
    fccRainFx(host, canvas, mist) -> { applyWeather, setStyle, resize, pause, resume, styles }
@@ -1476,7 +1478,7 @@ class FloorConsoleCard extends HTMLElement {
         if (d > 0 && d <= 2) this._rainTip(now, d, true);
       }
       this._rainTips = (this._rainTips || []).filter(function (t) { return now - t.t <= 720000; });
-      raining = now <= (this._rainUntil || 0);
+      raining = now <= (this._rainUntil || 0) && !this._skyCleared(now);
       if (raining) {
         clearTimeout(this._rainTimer);   // also wake up every 30 s so the smoothed intensity can fade between rises
         this._rainTimer = setTimeout(this._rainUpdate.bind(this), Math.min(this._rainUntil - now + 100, 30000));
@@ -1738,6 +1740,7 @@ class FloorConsoleCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     if (!this._built) { this._build(); this._built = true; this._applyPerf(); this._settle(); }
+    this._skyUpdate();
     if (this._themeName() !== this._config.theme && this._themeShown !== this._themeName()) { this._themeShown = this._themeName(); this._applyTheme(); }
     this._render();
     this._renderPanel();
@@ -2645,10 +2648,19 @@ class FloorConsoleCard extends HTMLElement {
   // highlighted in the badge's colour. A station that is down collapses to one "offline" row.
   // weather_station: { temperature, humidity, wind_speed, illuminance, uv_index } (all but temperature optional)
   _openWeatherSheet() {
-    this._openSheet({ name: this._t("wx_title"), icon: "i-moon", status: "", rows: [] });
+    this._openSheet({ name: this._t("wx_title"), icon: this._wxIcon(this._wxResolve(this._hass.states[this._config.weather]).state), status: "", rows: [] });
     this._wxOpen = true;
-    this._wxSheetHTML = "";
+    this._wxSheetHTML = this._wxSheetIcon = "";
     this._renderWeatherSheet();
+  }
+
+  // icon for a weather state; "partly cloudy" has a day and a night version
+  _wxIcon(state) {
+    var sun = this._hass.states[this._config.sun_entity || "sun.sun"], night = !!sun && sun.state === "below_horizon";
+    if (state === "partlycloudy") return night ? "i-wx-partly-night" : "i-wx-partly";
+    if (state === "sunny") return night ? "i-moon" : "i-wx-sun";
+    return { "clear-night": "i-moon", rainy: "i-wx-rain", pouring: "i-wx-rain", hail: "i-wx-rain", "snowy-rainy": "i-wx-rain",
+      lightning: "i-wx-storm", "lightning-rainy": "i-wx-storm", fog: "i-wx-fog" }[state] || "i-wx-cloud";
   }
 
   _renderWeatherSheet() {
@@ -2681,6 +2693,8 @@ class FloorConsoleCard extends HTMLElement {
           ["wx_temp", val(wx.temp, "°")], ["wx_cond", cond(wx.state)], ["wx_hum", sensor(ws.humidity)],
           ["wx_wind", sensor(ws.wind_speed)], ["wx_lux", sensor(ws.illuminance)], ["wx_uv", sensor(ws.uv_index)]]) + forecast + '</div>'
       : '<div class="wx-card wx-off"><b>' + this._t("wx_station") + '</b><span>' + this._t("wx_offline") + '</span></div>' + forecast;
+    var ic = this._icon(this._wxIcon(wx.state));
+    if (ic !== this._wxSheetIcon) this._$("sheetIcon").innerHTML = this._wxSheetIcon = ic;
     // only touch the DOM when a shown value changed
     if (html !== this._wxSheetHTML) this._$("sheetBody").innerHTML = this._wxSheetHTML = html;
   }
@@ -3479,12 +3493,75 @@ class FloorConsoleCard extends HTMLElement {
     });
   }
 
+  // Sky condition from the station's light sensor. The baseline is what a clear sky gives at the current sun height,
+  //   clear_sky_lux * sin(elevation)^1.15
+  // so it follows the hour and the season and is never learned from past weather (days of rain cannot make "dark" look normal).
+  // The reading is the median of the last 5 min; its share of the baseline picks sunny / partlycloudy / cloudy, with a 5-point
+  // margin before leaving the current one. this._sky is null (-> forecast) when the sun is below min_elevation, or when the
+  // light sensor has no value or has not changed for 15 min (by day it changes every few seconds, so it is frozen).
+  _skyUpdate() {
+    var ws = (this._config || {}).weather_station, h = this._hass, now = performance.now();
+    var e = ws && ws.illuminance ? h.states[ws.illuminance] : null, v = e ? parseFloat(e.state) : NaN;
+    var sun = h.states[(this._config || {}).sun_entity || "sun.sun"], el = sun && sun.attributes ? parseFloat(sun.attributes.elevation) : NaN;
+    // no updates for a minute (phone asleep, connection lost): the log has a hole, so start over from history
+    var wall = Date.now(), gap = wall - (this._skySeen || wall) > 60000;
+    this._skySeen = wall;
+    if (gap) { this._skyLog = []; this._skyBackfilled = false; }
+    if (isNaN(v)) { this._skyLog = []; this._sky = null; return; }
+    var log = this._skyLog = this._skyLog || [];
+    if (!log.length || log[log.length - 1].v !== v) log.push({ t: now, v: v });
+    while (log.length > 1 && log[1].t <= now - 300000) log.shift();   // keep the value that was current when the window opened
+    if (!this._skyBackfilled) this._skyBackfill(ws.illuminance);
+    var opt = function (k, d) { var n = parseFloat(ws[k]); return isNaN(n) ? d : n; };
+    if (isNaN(el) || el < opt("min_elevation", 10) || now - log[log.length - 1].t > 900000) { this._sky = null; return; }
+    var share = this._skyMedian(log, now) / (opt("clear_sky_lux", 120000) * Math.pow(Math.sin(el * Math.PI / 180), 1.15));
+    var hi = opt("sunny_above", .7), lo = opt("cloudy_below", .3), m = .05, was = this._sky;
+    if (was === "sunny") hi -= m; else if (was) hi += m;
+    if (was === "cloudy") lo += m; else if (was) lo -= m;
+    this._sky = share >= hi ? "sunny" : share < lo ? "cloudy" : "partlycloudy";
+  }
+  // median weighted by how long each value lasted within the last 5 min
+  _skyMedian(log, now) {
+    var from = now - 300000, total = 0;
+    var parts = log.map(function (x, i) {
+      var w = Math.max(1, (i + 1 < log.length ? log[i + 1].t : now) - Math.max(from, x.t));
+      total += w;
+      return { v: x.v, w: w };
+    }).sort(function (a, b) { return a.v - b.v; });
+    for (var i = 0, acc = 0; i < parts.length; i++) { acc += parts[i].w; if (acc >= total / 2) return parts[i].v; }
+    return parts[parts.length - 1].v;
+  }
+  // full light and no rain measured for 10 min: the shower is over even if the moisture sensor is still wet
+  _skyCleared(now) { return this._sky === "sunny" && now - (this._rainLastRise || -Infinity) > 600000; }
+  // after a page load, fetch the last 15 min so the badge does not start from a single reading
+  _skyBackfill(id) {
+    var h = this._hass, self = this, nowMs = performance.now(), wall = Date.now() / 1000;
+    this._skyBackfilled = true;
+    if (!h.callWS) return;
+    h.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - 900000).toISOString(), entity_ids: [id],
+      minimal_response: true, no_attributes: true, significant_changes_only: false }).then(function (res) {
+      var old = ((res && res[id]) || []).map(function (r) {
+        return { t: nowMs - (wall - (r.lu != null ? r.lu : r.lc)) * 1000, v: parseFloat(r.s) };
+      }).filter(function (x) { return !isNaN(x.t) && !isNaN(x.v) && x.t < nowMs; });
+      if (!old.length || !(self._skyLog || []).length) return;
+      // the first live entry is the page-load snapshot: when history ends on the same value, keep history's real time for it
+      var live = self._skyLog.slice();
+      if (live[0].v === old[old.length - 1].v) live.shift();
+      self._skyLog = old.concat(live);
+      self._sky = null;
+      self._skyUpdate();
+      self._render();
+      if (self._wxOpen) self._renderWeatherSheet();
+    }).catch(function () {});
+  }
+
   // Weather badge values. The forecast entity (`weather`) is the fallback; when `weather_station` is set and its temperature sensor
   // has a numeric state the station wins. A dead station is detected by Zigbee2MQTT availability (enable it and set a short passive
   // timeout): its sensors turn `unavailable`, which sends the badge back to the forecast. No timestamp guessing here.
   //   temperature -> station; raining (the rain overlay's real-rain rule, or moisture on + any rain-total rise within 30 min) -> "rainy";
   //   a forecast "rainy"/"pouring" the station does not confirm -> "cloudy"; a forecast "sunny" after sunset -> "clear-night".
-  // weather_station: { temperature (required) }
+  //   otherwise, by day and with `illuminance`, the measured light decides sunny / partlycloudy / cloudy (see _skyUpdate).
+  // weather_station: { temperature (required), illuminance, clear_sky_lux, sunny_above, cloudy_below, min_elevation }
   // With a station configured, the badge turns orange (--fcst) while it is showing the forecast fallback.
   _wxResolve(weather) {
     var h = this._hass, ws = (this._config || {}).weather_station;
@@ -3495,7 +3572,8 @@ class FloorConsoleCard extends HTMLElement {
     // "raining" for the badge is looser than the overlay's rule: the moisture sensor is on and the total rose (even 0.1 mm) in the last 30 min
     var rc = (this._config || {}).rain, moist = rc && rc.entity ? h.states[rc.entity] : null;
     var drizzle = !!moist && moist.state === "on" && performance.now() - (this._rainLastRise || -Infinity) <= 1800000;
-    if (this._rainOn || drizzle) state = "rainy";
+    if (this._rainOn || (drizzle && !this._skyCleared(performance.now()))) state = "rainy";
+    else if (this._sky && FCC_SKY_STATES.indexOf(state) !== -1) state = this._sky;
     else if (["rainy", "pouring", "lightning-rainy"].indexOf(state) !== -1) state = "cloudy";
     else if (state === "sunny" && h.states["sun.sun"] && h.states["sun.sun"].state === "below_horizon") state = "clear-night";
     return { temp: v, state: state, station: true };
@@ -3510,7 +3588,7 @@ class FloorConsoleCard extends HTMLElement {
     var weather = cfg.weather ? h.states[cfg.weather] : null;
     var wx = this._wxResolve(weather);
     var temp = wx.temp, wst = wx.state;
-    var condLabel = ["clear-night", "sunny", "partlycloudy", "cloudy", "rainy"].indexOf(wst) !== -1 ? this._t("w_" + wst) : wst;
+    var condLabel = ["clear-night", "sunny", "partlycloudy", "cloudy", "rainy"].indexOf(wst) !== -1 ? this._t("w_" + wst) : weather && h.formatEntityState ? h.formatEntityState(weather, wst) : wst;
     var alarm = cfg.alarm && cfg.alarm.entity ? get(cfg.alarm.entity) : "";
     var zoneHome = cfg.home_zone ? parseInt(get(cfg.home_zone), 10) : NaN;
     // "away" = nobody from this floor is home (presence sensor off); falls
@@ -3519,7 +3597,7 @@ class FloorConsoleCard extends HTMLElement {
     var away = presence && presence.state !== "unavailable" && presence.state !== "unknown" ? presence.state === "off" : (!isNaN(zoneHome) && zoneHome < 1);
 
     var out = [];
-    if (weather) out.push('<span class="badge' + (cfg.weather_station ? '" data-wx="1"' : ' badge-static"') + ' style="--tone:var(' + (cfg.weather_station && !wx.station ? "--fcst" : "--info") + ')">' + this._icon("i-moon") + '<span>' + temp + '° ' + condLabel + '</span></span>');
+    if (weather) out.push('<span class="badge' + (cfg.weather_station ? '" data-wx="1"' : ' badge-static"') + ' style="--tone:var(' + (cfg.weather_station && !wx.station ? "--fcst" : "--info") + ')">' + this._icon(this._wxIcon(wst)) + '<span>' + temp + '° ' + condLabel + '</span></span>');
     (cfg.badges || []).forEach(function (b) {
       var st = h.states[b.sensor];
       var n = this._floorIds(st).length;
@@ -4453,6 +4531,13 @@ class FloorConsoleCard extends HTMLElement {
 '<g id="i-tv" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></g>' +
 '<g id="i-drop" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3.5 4.5 6 7.4 6 10.5a6 6 0 0 1-12 0C6 10.4 8.5 7.5 12 3z"/></g>' +
 '<g id="i-power" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></g>' +
+'<g id="i-wx-sun" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/></g>' +
+'<g id="i-wx-cloud" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5a4.2 4.2 0 0 1-.3-8.4 5.9 5.9 0 0 1 11.3-.9A4.7 4.7 0 0 1 17.5 18.5z"/></g>' +
+'<g id="i-wx-partly" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20a3.4 3.4 0 0 1-.3-6.8 4.8 4.8 0 0 1 9.2-.8A3.8 3.8 0 0 1 17 20z"/><path d="M5.3 10.6a4 4 0 0 1 6.9-3.5M8.8 2.3v1.5M2.2 9h1.5M4.1 4.3l1.1 1.1M13.5 4.3l-1.1 1.1"/></g>' +
+'<g id="i-wx-partly-night" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20a3.4 3.4 0 0 1-.3-6.8 4.8 4.8 0 0 1 9.2-.8A3.8 3.8 0 0 1 17 20z"/><path d="M4.6 11.2a4.6 4.6 0 0 1 3.7-8 3.7 3.7 0 0 0 4.3 4.6"/></g>' +
+'<g id="i-wx-rain" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15.5a3.8 3.8 0 0 1-.3-7.6 5.3 5.3 0 0 1 10.2-.9 4.3 4.3 0 0 1 .1 8.5z"/><path d="M8.5 18.3l-1 2.7M12.5 18.3l-1 2.7M16.5 18.3l-1 2.7"/></g>' +
+'<g id="i-wx-storm" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15.5a3.8 3.8 0 0 1-.3-7.6 5.3 5.3 0 0 1 10.2-.9 4.3 4.3 0 0 1 .1 8.5z"/><path d="M12.8 13l-2.6 4h3.4l-2.2 4"/></g>' +
+'<g id="i-wx-fog" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15.5a3.8 3.8 0 0 1-.3-7.6 5.3 5.3 0 0 1 10.2-.9 4.3 4.3 0 0 1 .1 8.5z"/><path d="M6 18.5h12M8.5 21h7"/></g>' +
 '<g id="i-moon" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></g>' +
 '<g id="i-cctv" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="14" height="10" rx="2"/><circle cx="9" cy="12" r="2.6"/><path d="M16 10.5l5-2.5v9l-5-2.5"/></g>' +
 '<g id="i-washer" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16"/><circle cx="12" cy="14" r="4"/><path d="M9.6 14.6c.8-.9 1.7-.9 2.4 0s1.6.9 2.4 0"/><circle cx="7" cy="5.5" r=".6" fill="currentColor" stroke="none"/></g>' +
