@@ -101,7 +101,7 @@ entities:
 | `strip_area_prefix` | `false` keeps the area name in entity names inside area sheets (default strips it). |
 | `camera_ratios`, `sun_entity` | Per-camera aspect ratio (default `16/9`); sun entity for day / night loading frames. |
 
-Icons: `i-bulb i-fan i-ac i-curtain i-tv i-door i-gate i-car i-sofa i-bed i-book i-table i-stove i-cabinet i-balcony i-frame i-path i-tree i-bell i-shield i-cctv i-power i-drop i-vacuum i-moon i-away i-washer i-dryer`.
+Icons: `i-bulb i-fan i-ac i-curtain i-tv i-door i-gate i-car i-sofa i-bed i-book i-table i-stove i-cabinet i-balcony i-balcony-door i-balcony-plant i-frame i-path i-tree i-bell i-shield i-cctv i-power i-drop i-vacuum i-moon i-away i-washer i-dryer`.
 
 ## Rain effect
 

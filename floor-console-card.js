@@ -894,9 +894,9 @@ var FCC_FP_EXH_RINGS = (function () {
 })();
 var FCC_FP_BADGES = [
   ["fan", '<path class="f" transform="rotate(0 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path class="f" transform="rotate(120 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><path class="f" transform="rotate(240 12 12)" d="M12 12C9 9.8 8 4 11.4 2.4 15 2 15.6 8 12 12z"/><circle class="f" cx="12" cy="12" r="2.6"/>'],
-  ["ac", '<path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"/>'],
+  ["ac", '<g stroke-width="2.3"><path transform="rotate(0 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(60 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(120 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(180 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(240 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(300 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/></g>'],
   ["media", '<path d="M8.5 2v5M15.5 2v5"/><path class="f" d="M4.5 7h15v4a7.5 7.5 0 0 1-15 0z"/><path d="M12 18v4"/>'],
-  ["curtain", '<path d="M2.5 3.5h19"/><path class="f" d="M3.5 4h7c-1 6-3.5 11-7 16.5z"/><path class="f" d="M20.5 4h-7c1 6 3.5 11 7 16.5z"/>'],
+  ["curtain", '<path d="M2 3.5h20"/><path class="f" d="M3 4h5c0 5-1 9-2.2 11.5l.6 5H3z"/><path class="f" d="M21 4h-5c0 5 1 9 2.2 11.5l-.6 5H21z"/>'],
   // media playing (top centre, replaces the old breathing ring) and exhaust fan (bottom centre: steam rising out through a ceiling vent)
   ["play", '<path class="f" d="M7.5 3.5v17l13-8.5z"/>'],
   ["exh", '<path d="M1.5 10h6.5M16 10h6.5" stroke-width="3.2"/><path d="M12 22c-2.2-2.2 2.2-3.8 0-6S14.2 12 12 10V3M8 7l4-4 4 4"/><path d="M4.5 22c-1.6-1.8 1.6-3 0-5M19.5 22c-1.6-1.8 1.6-3 0-5"/>']
@@ -4002,7 +4002,7 @@ class FloorConsoleCard extends HTMLElement {
 '.pres-chip{cursor:pointer}' +
 '.fp-pin[hidden]{display:none}.fp-pin:active{transform:scale(.9)}' +
 '.fp-pin.lit{border-color:rgba(var(--fp-glow),.95);box-shadow:0 0 0 1px rgba(var(--fp-glow),.6),0 2px 8px rgba(var(--fp-glow),.45)}' +
-'.fp-pin .fp-ic{display:flex}.fp-pin ha-icon{--mdc-icon-size:16px;display:flex}.fp-pin .fp-ic svg{width:16px;height:16px;stroke:currentColor}' +
+'.fp-pin .fp-ic{display:flex}.fp-pin ha-icon{--mdc-icon-size:18px;display:flex}.fp-pin .fp-ic svg{width:18px;height:18px;stroke:currentColor}' +
 // corner badges: solid colour with the device's icon in the surface colour (white by day, dark at night)
 '.fp-d{position:absolute;width:15px;height:15px;border-radius:50%;border:1.5px solid var(--surface);box-sizing:border-box;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25);opacity:0;transform:scale(.4);transition:opacity .25s,transform .25s}' +
 '.fp-d svg{width:10px;height:10px;fill:none;stroke:var(--surface);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.fp-d .f{fill:var(--surface);stroke:none}' +
@@ -4016,6 +4016,16 @@ class FloorConsoleCard extends HTMLElement {
 '@keyframes fccExh{0%{opacity:0;transform:scale(1.15)}25%{opacity:.85}100%{opacity:0;transform:scale(.3)}}' +
 '@media (prefers-reduced-motion:reduce){.ricon.exh::before{animation:none;opacity:.6;transform:scale(.7)}.ricon.exh::after{display:none}.fp-exh .a{display:none}.fp-exh .s{display:inline}}' +
 '.fp-pin.run-fan .fp-d-fan,.fp-pin.run-ac .fp-d-ac,.fp-pin.run-media .fp-d-media,.fp-pin.run-curtain .fp-d-curtain,.fp-pin.run-play .fp-d-play,.fp-pin.run-exh .fp-d-exh{opacity:1;transform:none}' +
+// running badges move their icon only (transform, no layout): fan spins, snowflake turns a sixth and rests, plug buzzes,
+// curtains nearly close then draw open, play beats. The exhaust has its rings. Still on lite and with reduced motion.
+'.fp-d-ac svg{width:11px;height:11px;flex:none}' +
+'@keyframes fpdFan{to{transform:rotate(360deg)}}@keyframes fpdAc{0%,12%{transform:none}50%{transform:rotate(30deg) scale(.74)}88%,100%{transform:rotate(60deg)}}' +
+'@keyframes fpdPlug{0%,48%,100%{transform:none}54%,66%,78%{transform:rotate(-13deg)}60%,72%,84%{transform:rotate(13deg)}}' +
+'@keyframes fpdCurtain{0%,22%,100%{transform:none}50%,58%{transform:scaleX(1.75)}}@keyframes fpdPlay{0%,45%,100%{transform:none}12%{transform:scale(1.3)}24%{transform:scale(.96)}34%{transform:scale(1.16)}}' +
+'.fp-pin.run-fan .fp-d-fan>svg{animation:fpdFan 1.5s linear infinite}.fp-pin.run-ac .fp-d-ac>svg{animation:fpdAc 3.6s ease-in-out infinite}' +
+'.fp-pin.run-media .fp-d-media>svg{animation:fpdPlug 2.2s ease-in-out infinite}.fp-pin.run-play .fp-d-play>svg{animation:fpdPlay 1.4s ease-in-out infinite}' +
+'.fp-pin.run-curtain .fp-d-curtain .f{transform-box:view-box;transform-origin:3px 4px;animation:fpdCurtain 4s ease-in-out infinite}.fp-pin.run-curtain .fp-d-curtain .f:last-child{transform-origin:21px 4px}' +
+'.app.lite .fp-d>svg,.app.lite .fp-d .f{animation:none!important}@media (prefers-reduced-motion:reduce){.fp-d>svg,.fp-d .f{animation:none!important}}' +
 '.area-cell .icon ha-icon{--mdc-icon-size:24px;color:var(--accent-strong);display:flex}.sheet-head .icon ha-icon{--mdc-icon-size:18px;color:var(--accent-strong);display:flex}' +
 '.radialtrigger-hint{margin-top:10px;font-size:.72rem;color:var(--fg-dim);text-align:center}' +
 '.area-section{margin-bottom:14px}' +
@@ -4306,8 +4316,10 @@ class FloorConsoleCard extends HTMLElement {
 '<g id="i-frame" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8 14l2.5-3 2 2.2L16 9.5l2 3.5"/></g>' +
 '<g id="i-balcony" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16"/><path d="M4 9v10M20 9v10"/><path d="M7 12v7M10.3 12v7M13.7 12v7M17 12v7"/></g>' +
 '<g id="i-bulb" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.2 11.1c.4.3.7.8.7 1.3V16h5v-.6c0-.5.3-1 .7-1.3A6 6 0 0 0 12 3z"/></g>' +
-'<g id="i-curtain" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h19"/><path fill="currentColor" stroke="none" d="M3.5 4h7c-1 6-3.5 11-7 16.5z"/><path fill="currentColor" stroke="none" d="M20.5 4h-7c1 6 3.5 11 7 16.5z"/></g>' +
-'<g id="i-ac" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"/></g>' +
+'<g id="i-curtain" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5h20"/><path fill="currentColor" stroke="none" d="M3 4h5c0 5-1 9-2.2 11.5l.6 5H3z"/><path fill="currentColor" stroke="none" d="M21 4h-5c0 5 1 9 2.2 11.5l-.6 5H21z"/></g>' +
+'<g id="i-balcony-door" fill="currentColor" stroke="none"><path d="M4 1h16v2H4z"/><path d="M4 3l5 1.6v6.900H4zM20 3l-5 1.6v6.900h5z"/><path opacity=".5" d="M4.300 13.700H9v7.100H4.300zM15 13.700h4.700v7.100H15z"/><path opacity=".18" d="M9 13.700h6v7.100H9z"/><path d="M1.5 11.5h21v2.200h-21zM1.5 20.800h21V23h-21z"/><path d="M1.5 13h1.800v8.5H1.5zM20.700 13h1.800v8.5h-1.800z"/></g>' +
+'<g id="i-balcony-plant" fill="currentColor" stroke="none"><path d="M11 11.5V8.300C7.5 8.300 5.5 6 5.5 2.700 9 2.700 11 4.200 12 6.200 13 3.700 15 1.700 18.5 1.700c0 4-2 6.5-5.5 6.5v3.300z"/><path d="M1.5 11.5h21v2.200h-21zM1.5 20.800h21V23h-21z"/><path d="M1.5 13h1.800v8.5H1.5zM20.700 13h1.800v8.5h-1.800z"/><path d="M8.5 15.200h2L7 19.300H5zM12.700 15.200h2L11.200 19.300h-2z"/></g>' +
+'<g id="i-ac" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(0 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(60 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(120 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(180 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(240 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(300 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/></g>' +
 '<g id="i-gate" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V7l9-4 9 4v14"/><path d="M3 21h18"/><path d="M9 21v-7h6v7"/></g>' +
 '<g id="i-shield" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></g>' +
 '<g id="i-vacuum" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="2"/><path d="M12 6V3"/></g>' +
