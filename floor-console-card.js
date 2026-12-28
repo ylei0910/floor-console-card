@@ -585,6 +585,21 @@ function fccFloorplan(fp) {
         return at && Math.abs(((o.b[0] - o.a[0]) * d[1] - (o.b[1] - o.a[1]) * d[0]) / l) < 0.01;
       });
     }
+    // inner corner: a wall of at least this height leaving point p toward the side
+    // face's normal m covers that face up to its own surface (returns its half width)
+    function inner(it, p, m) {
+      var w = 0;
+      items.forEach(function (o) {
+        if (o === it || !o.a || o.h < it.h) return;
+        [[o.a, o.b], [o.b, o.a]].forEach(function (s) {
+          var l = Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]);
+          // p may be an end of o or lie along it (T junction), as long as o carries on toward m
+          var u = [(s[1][0] - s[0][0]) / l, (s[1][1] - s[0][1]) / l], q = [p[0] - s[0][0], p[1] - s[0][1]], at = q[0] * u[0] + q[1] * u[1];
+          if (at > -0.5 && at < l - 1 && Math.abs(q[0] * u[1] - q[1] * u[0]) < 0.5 && u[0] * m[0] + u[1] * m[1] > 0.99) w = Math.max(w, o.t / 2);
+        });
+      });
+      return w;
+    }
     function block(it) {
       var a = it.a, b = it.b, e = it.t / 2, o = shift(it.h), U = function (q) { return mv(q, o); };
       var len = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], n = [-d[1], d[0]];
@@ -595,7 +610,10 @@ function fccFloorplan(fp) {
       var off = function (q, k) { return [q[0] + n[0] * e * k, q[1] + n[1] * e * k]; };
       var q = [off(A, -1), off(B, -1), off(B, 1), off(A, 1)], f = "";
       var face = function (p, r, nn) { f += P(Math.abs(nn[1]) >= Math.abs(nn[0]) ? "f-wf" : "f-ws", [p, r, U(r), U(p)]); };
-      if (faces(n)) face(q[3], q[2], n); else face(q[0], q[1], [-n[0], -n[1]]);
+      var k = faces(n) ? 1 : -1, m = [n[0] * k, n[1] * k], wa = inner(it, a, m), wb = inner(it, b, m);
+      var sa = wa ? off([a[0] + d[0] * wa, a[1] + d[1] * wa], k) : off(A, k);
+      var sb = wb ? off([b[0] - d[0] * wb, b[1] - d[1] * wb], k) : off(B, k);
+      face(sa, sb, m);
       // thin railings butt into walls: no end faces; nor where the wall carries straight on
       if (it.t > 3) { if (faces(d)) { if (!onward(it, b, d)) face(q[1], q[2], d); } else if (!onward(it, a, d)) face(q[0], q[3], [-d[0], -d[1]]); }
       return { f: f, c: P("f-wt", q.map(U)) };
@@ -610,7 +628,7 @@ function fccFloorplan(fp) {
         var dirs = mitreDirs(p), off = mitreOff(p, dirs, t / 2), U = function (q) { return mv(q, shift(h)); };
         dirs.forEach(function (d, i) {
           var a = p[i], b = p[i + 1], n = nrm(d), sd = faces(n) ? "l" : "r", fa = off[i][sd], fb = off[i + 1][sd];
-          items.push({ layer: layer == null ? h : layer, y: Math.max(a[1], b[1]), hz: Math.abs(a[0] - b[0]) > Math.abs(a[1] - b[1]) ? 1 : 0,
+          items.push({ a: a, b: b, h: h, t: t, layer: layer == null ? h : layer, y: Math.max(a[1], b[1]), hz: Math.abs(a[0] - b[0]) > Math.abs(a[1] - b[1]) ? 1 : 0,
             svg: function () { return P(Math.abs(n[1]) >= Math.abs(n[0]) ? "f-wf" : "f-ws", [fa, fb, U(fb), U(fa)]); },
             top: P("f-wt", [off[i].l, off[i + 1].l, off[i + 1].r, off[i].r].map(U)) });
         });
@@ -743,9 +761,10 @@ function fccFloorplan(fp) {
     var so = fp.shadow_offset || [16, 12];
     gr += '<g' + (fp.site ? ' clip-path="url(#fpClip)"' : "") + ">" + P("f-cast", fp.shadow.map(function (q) { return mv(q, so); }), ' filter="url(#fpSoft)"') + "</g>";
   }
-  var gw = walls();
+  var gw = walls(), front = "";
   (fp.ground_walls || []).forEach(function (w) {
-    if (w.mitre) gr += mitred(w.points, w.height || 8, w.thickness || 5);
+    if (w.front) front += mitred(w.points, w.height || 8, w.thickness || 5);
+    else if (w.mitre) gr += mitred(w.points, w.height || 8, w.thickness || 5);
     else gw.line(w.points, w.height || 8, w.thickness || 5, w.layer, w.closed);
   });
   // single-level plan: the site wall is drawn with the house walls, so the gate goes in with them
@@ -843,7 +862,7 @@ function fccFloorplan(fp) {
     '<filter id="fpSoft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>' +
     '<pattern id="fpNA" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="f-hl" x1="0" y1="0" x2="0" y2="9"/></pattern>' +
     (fp.site ? '<clipPath id="fpClip">' + P("", fp.site) + "</clipPath>" : "") + "</defs>" +
-    "<g>" + gr + "</g><g>" + bk + '</g><g transform="translate(' + LIFT[0] + " " + LIFT[1] + ')">' + up + "</g></svg>";
+    "<g>" + gr + "</g><g>" + bk + front + '</g><g transform="translate(' + LIFT[0] + " " + LIFT[1] + ')">' + up + "</g></svg>";
   return { svg: svg, view: vb, pins: pins };
 }
 
