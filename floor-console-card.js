@@ -269,6 +269,10 @@ var FCC_I18N = {
     "sp_playing": "播放中",
     "sp_paused": "已暂停",
     "vs_error": "故障",
+    "cw_title": "{a}窗帘", "cw_hint": "左右拖动窗帘，轻点开关", "cw_open_all": "全部打开", "cw_close_all": "全部关上", "cw_pct": "开 {n}%", "cw_opening": "正在打开…", "cw_closing": "正在关上…", "cw_sides": "左 {a} · 右 {b}", "cw_failed": "没有移动成功，请再试一次",
+    "vm_sweeping": "扫地", "vm_mopping": "拖地", "vm_sweeping_and_mopping": "扫拖", "vm_mopping_after_sweeping": "先扫后拖",
+    "vm_start": "开始清扫", "vm_resume": "继续清扫", "vm_pause": "暂停", "vm_dock": "回充", "vm_battery": "电量 {n}%", "vm_offline": "离线", "vm_washing": "洗拖布中", "vm_to_wash": "回去洗拖布",
+    "vm_smart": "智能模式已开启，点选可改为手动", "vm_smart_run": "智能模式清扫中", "vm_locked": "本次清扫中无法更改", "vm_failed": "没有改成功，请再试一次",
     "away": "离家",
     "persons_title": "家人位置",
     "persons_home": "{n}/{t} 人在家",
@@ -465,6 +469,10 @@ var FCC_I18N = {
     "sp_playing": "Playing",
     "sp_paused": "Paused",
     "vs_error": "Error",
+    "cw_title": "{a} curtains", "cw_hint": "Drag a curtain, or tap to open / close", "cw_open_all": "Open all", "cw_close_all": "Close all", "cw_pct": "Open {n}%", "cw_opening": "Opening…", "cw_closing": "Closing…", "cw_sides": "Left {a} · Right {b}", "cw_failed": "It didn't move, please try again",
+    "vm_sweeping": "Vacuum", "vm_mopping": "Mop", "vm_sweeping_and_mopping": "Vacuum + mop", "vm_mopping_after_sweeping": "Vacuum, then mop",
+    "vm_start": "Start cleaning", "vm_resume": "Resume", "vm_pause": "Pause", "vm_dock": "Dock", "vm_battery": "Battery {n}%", "vm_offline": "Offline", "vm_washing": "Washing the mop", "vm_to_wash": "Going to wash the mop",
+    "vm_smart": "Smart mode is on, tap one to choose yourself", "vm_smart_run": "Cleaning in smart mode", "vm_locked": "Can't be changed during this run", "vm_failed": "That didn't change, please try again",
     "away": "Away",
     "persons_title": "Family",
     "persons_home": "{n}/{t} home",
@@ -1802,6 +1810,89 @@ class FloorConsoleCard extends HTMLElement {
   }
   // Lock detail sheet (lock-only: a 上锁 button when it is not locked, never an unlock) with the lock's recent activity.
   // Config on the lock entity: last_unlock (sensor), events: [{ entity, label, alarm? }] (event entities, state = time of the last event).
+  // integrations often repeat the name ("Mary  Mary"): collapse it
+  _vacName(id) {
+    var st = this._hass.states[id], w = ((st && st.attributes.friendly_name) || this._t("vacuum")).trim().split(/\s+/), n = w.length / 2;
+    return w.length % 2 === 0 && w.slice(0, n).join(" ") === w.slice(n).join(" ") ? w.slice(0, n).join(" ") : w.join(" ");
+  }
+  _slug(v) { return String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""); }
+  // translated fault of a paused / failed vacuum, "" when it reports none
+  _vacFault(st) {
+    if (!st || (st.state !== "paused" && st.state !== "error")) return "";
+    var e = this._slug(st.attributes.error);
+    return !e || e === "no_error" || e === "none" ? "" : this._t(FCC_VAC_FAULT[e] ? "vf_" + FCC_VAC_FAULT[e] : "vf_unknown");
+  }
+
+  // Vacuum sheet: pick how to clean, press start. Everything else (suction ...) stays in HA's dialog behind the header's "⋯".
+  // The mode tiles use the Dreame integration's select.<vacuum>_cleaning_mode; without that select there is only the start button.
+  _openVacuumSheet(entity_id, fromBadge) {
+    var o = (((this._config || {}).entities || {})[entity_id]) || {}, area = fromBadge ? null : this._lastArea;
+    this._openSheet({ name: o.name || this._vacName(entity_id), icon: "i-vacuum", status: "", rows: [], back: area ? function () { this._openAreaSheet(area); }.bind(this) : false });
+    this._vacSheet = entity_id;
+    this._vacHtml = null;
+    this._$("sheetMore").hidden = false;
+    this._fillVacSheet();
+  }
+  _vacInfo(id) {
+    var h = this._hass, st = h.states[id] || { state: "unavailable", attributes: {} }, a = st.attributes, obj = id.split(".")[1];
+    var mode = h.states["select." + obj + "_cleaning_mode"], live = !!mode && mode.state !== "unavailable" && mode.state !== "unknown";
+    var off = st.state === "unavailable" || st.state === "unknown";
+    // while it can't be changed the select is unavailable, the vacuum's own attribute still has the value
+    return { st: st, a: a, off: off, mode: mode, live: live, cur: live ? mode.state : this._slug(a.cleaning_mode), genius: h.states["select." + obj + "_cleangenius"],
+      smart: !off && (!!a.cleangenius_cleaning || (!!a.cleangenius && this._slug(a.cleangenius) !== "off")) };
+  }
+  // CleanGenius locks the mode: switch it off first, and send the mode once the select is back
+  _vacSetMode(id, opt) {
+    var self = this, v = this._vacInfo(id), sent = false, t0 = Date.now(), p = { id: id, opt: opt };
+    if (!v.mode || (!v.smart && v.cur === opt)) return;
+    var call = function (ent, o) {
+      var r = self._hass.callService("select", "select_option", { entity_id: ent, option: o });
+      if (r && r.catch) r.catch(function () { p.fail = true; });
+    };
+    this._vacPend = p;
+    if (v.smart && v.genius) call(v.genius.entity_id, "off");
+    var tick = function () {
+      if (self._vacPend !== p) return;
+      var n = self._vacInfo(id);
+      if (!sent && !n.smart && n.live) { sent = true; if (n.cur !== opt) call(n.mode.entity_id, opt); }
+      if (sent && n.cur === opt) self._vacPend = null;
+      else if (p.fail || Date.now() - t0 > 12000) { p.failed = true; if (self._vacSheet === id) self._fillVacSheet(); setTimeout(function () { if (self._vacPend === p) { self._vacPend = null; if (self._vacSheet === id) self._fillVacSheet(); } }, 4000); return; }
+      else setTimeout(tick, 300);
+      if (self._vacSheet === id) self._fillVacSheet();
+    };
+    tick();
+  }
+  _fillVacSheet() {
+    var id = this._vacSheet, self = this, t = this._t.bind(this), v = this._vacInfo(id), a = v.a, s = v.st.state;
+    var started = !!a.started, wash = !!a.washing, toWash = !!a.returning_to_wash, fault = this._vacFault(v.st);
+    var active = s === "cleaning" || s === "returning" || (s === "docked" && wash), paused = !active && (s === "paused" || started);
+    var status = v.off ? t("vm_offline") : fault || (wash ? t("vm_washing") : toWash ? t("vm_to_wash") : t("vs_" + s) === "vs_" + s ? s : t("vs_" + s));
+    var sub = '<span' + (fault || s === "error" ? ' class="vm-alert"' : "") + '>' + status + '</span>' + (!v.off && a.battery != null ? " · " + t("vm_battery", { n: a.battery }) : "");
+    if (this._vacSub !== sub || !this._$("sheetSub").firstChild) { this._vacSub = sub; this._$("sheetSub").innerHTML = sub; }
+
+    var pend = this._vacPend && this._vacPend.id === id ? this._vacPend : null, want = pend && !pend.failed ? pend.opt : null;
+    var both = v.cur === "mopping_after_sweeping" ? v.cur : "sweeping_and_mopping";
+    var lock = v.off || (v.smart ? started : !v.live), html = "";
+    if (v.mode) {
+      var air = '<path d="M3 9h9.5a2.6 2.6 0 1 0-2.6-2.6M3 13h14.5a2.6 2.6 0 1 1-2.6 2.6M3 17h7"/>', drop = '<path d="M12 3.5c3.4 4.2 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.1-5.8 5.5-10z"/>';
+      html += '<div class="vm-row">' + [["sweeping", 24, air], [both, 44, air + '<g transform="translate(20 0)">' + drop + '</g>'], ["mopping", 24, drop]].map(function (m) {
+        var on = want ? want === m[0] : !v.smart && !v.off && v.cur === m[0];
+        return '<button class="vm' + (on ? " on" : "") + (want && on ? " pend" : "") + '" data-opt="' + m[0] + '" aria-pressed="' + on + '"' + (lock && !want ? " disabled" : "") + '><svg viewBox="0 0 ' + m[1] + ' 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + m[2] + '</svg><b>' + t("vm_" + m[0]) + '</b></button>';
+      }).join("") + '</div>';
+      var note = v.off || want ? "" : pend ? t("vm_failed") : v.smart ? t(started ? "vm_smart_run" : "vm_smart") : lock && !wash && !toWash ? t("vm_locked") : "";
+      if (note) html += '<p class="vm-note">' + note + '</p>';
+    }
+    var dock = !v.off && s !== "returning" && (s !== "docked" || started);
+    html += '<div class="vm-acts"><button class="vm-go" data-act="' + (active ? "pause" : "start") + '"' + (v.off ? " disabled" : "") + '>' + t(active ? "vm_pause" : paused ? "vm_resume" : "vm_start") + '</button>' +
+      (dock ? '<button class="vm-dock" data-act="return_to_base">' + t("vm_dock") + '</button>' : "") + '</div>';
+    if (html === this._vacHtml) return;
+    this._vacHtml = html;
+    var body = this._$("sheetBody");
+    body.innerHTML = html;
+    body.querySelectorAll("[data-act]").forEach(function (b) { b.addEventListener("click", function () { self._svc("vacuum", b.getAttribute("data-act"), id); }); });
+    body.querySelectorAll("[data-opt]").forEach(function (b) { b.addEventListener("click", function () { self._vacSetMode(id, b.getAttribute("data-opt")); }); });
+  }
+
   _openLockSheet(entity_id, fromBadge) {
     var o = (((this._config || {}).entities || {})[entity_id]) || {}, area = fromBadge ? null : this._lastArea;
     this._openSheet({ name: o.name || this._t("lock_title"), icon: "i-lock", status: "", rows: [], back: area ? function () { this._openAreaSheet(area); }.bind(this) : false });
@@ -1918,6 +2009,7 @@ class FloorConsoleCard extends HTMLElement {
     this._rainSetup();
 
     $("sheetClose").addEventListener("click", this._closeSheet.bind(this));
+    $("sheetMore").addEventListener("click", function () { if (this._vacSheet) this._moreInfo(this._vacSheet); }.bind(this));
     $("sheetBack").addEventListener("click", function () { this._navBack = true; if (this._backFn) this._backFn(); this._navBack = false; }.bind(this));
     $("scrim").addEventListener("click", function (e) { if (e.target === $("scrim")) this._closeSheet(); }.bind(this));
     $("radialTrigger").addEventListener("click", this._openAreaList.bind(this));
@@ -1943,7 +2035,7 @@ class FloorConsoleCard extends HTMLElement {
       if (badge.hasAttribute("data-more")) { this._moreInfo(badge.getAttribute("data-more")); return; }
       if (badge.hasAttribute("data-persons")) { this._openPersonsSheet(); return; }
       if (badge.hasAttribute("data-wx")) { this._openWeatherSheet(); return; }
-      if (badge.hasAttribute("data-vac")) { this._moreInfo((this._config || {}).vacuum); return; }
+      if (badge.hasAttribute("data-vac")) { this._openVacuumSheet((this._config || {}).vacuum, true); return; }
       if (badge.hasAttribute("data-appl")) { this._openApplianceSheet(parseInt(badge.getAttribute("data-appl"), 10)); return; }
       if (badge.hasAttribute("data-power")) { this._openPowerSheet(); return; }
       this._openEntityListSheet(badge.getAttribute("data-list-sensor"), badge.getAttribute("data-list-title"), badge.getAttribute("data-list-icon"));
@@ -2184,7 +2276,7 @@ class FloorConsoleCard extends HTMLElement {
       rows.push({ icon: o.icon || self._iconFor(id, d, cfg), section: o.section, label: o.label || nameOf(id), fullLabel: fullOf(id), sub: o.sub != null ? o.sub : self._subFor(id, d), entity: id });
     });
     ["curtain", "sheer"].forEach(function (k) {
-      if (curt[k].length) rows.push({ curtain: true, kind: self._t(k), icon: "i-curtain", entities: curt[k] });
+      if (curt[k].length) rows.push({ curtain: true, sheer: k === "sheer", kind: self._t(k), icon: "i-curtain", entities: curt[k] });
     });
     return rows;
   }
@@ -2823,7 +2915,7 @@ class FloorConsoleCard extends HTMLElement {
       // 窗帘 / 纱帘 tile: one tap opens or closes every cover in the group.
       var n = r.entities.length;
       var nOpen = r.entities.filter(function (id) { return this._isOn(id); }.bind(this)).length;
-      return '<div class="master-toggle curtain-tile' + (nOpen ? " on" : "") + '" data-entities="' + r.entities.join(",") + '"><button class="cmain">' + this._icon(r.icon) +
+      return '<div class="master-toggle curtain-tile' + (nOpen ? " on" : "") + '" data-entities="' + r.entities.join(",") + '" data-kind="' + r.kind + '"' + (r.sheer ? " data-sheer" : "") + '><button class="cmain">' + this._icon(r.icon) +
         '<span>' + r.kind + '</span><span class="n ds">' + this._curtainText(nOpen, n) + '</span></button>' +
         '<button class="dev-more cmore" aria-label="' + this._t("details") + '">⋯</button></div>';
     }
@@ -2890,25 +2982,135 @@ class FloorConsoleCard extends HTMLElement {
     return nOpen === 0 ? this._t("c_closed") : (nOpen === n ? this._t("c_open") : this._t("c_part", { a: nOpen, b: n }));
   }
 
-  // "⋯" on a curtain tile with several covers: pick one to open its more-info.
-  _coverMenu(tile, ids) {
-    var self = this, old = this._root.querySelector(".cmenu");
-    if (old) { var same = old._tile === tile; old.remove(); if (same) return; }
-    var h = this._hass, m = document.createElement("div");
-    m.className = "cmenu"; m._tile = tile;
-    ids.forEach(function (id) {
-      var st = h.states[id], b = document.createElement("button");
-      b.textContent = (st && st.attributes.friendly_name) || id;
-      b.addEventListener("click", function () { m.remove(); self._moreInfo(id); });
-      m.appendChild(b);
+  // Curtain sheet ("⋯" on a curtain tile): every curtain of the area drawn as a window. Drag the fabric to set the
+  // position, tap a window to open / close it. groups: [{ label, sheer, covers: [{ id, side }] }], side = where the
+  // fabric gathers when open: entities.<cover>.side, else a left / right in the name, else left.
+  _curtainSide(id) {
+    var o = (((this._config || {}).entities || {})[id]) || {}, st = this._hass.states[id];
+    if (o.side === "left" || o.side === "right") return o.side;
+    var m = /(左|右|left|right|zuo|you)$/i.exec(((st && st.attributes.friendly_name) || "").trim()) || /_(zuo|you|left|right)$/.exec(id);
+    return m && /右|right|you/i.test(m[1]) ? "right" : "left";
+  }
+  _openCurtainSheet(groups) {
+    var area = this._lastArea, self = this, t = this._t.bind(this);
+    groups = groups.map(function (g) {
+      var cs = g.ids.map(function (id) { return { id: id, side: self._curtainSide(id) }; });
+      cs.sort(function (a, b) { return (a.side === "right") - (b.side === "right"); });
+      return { label: g.label, sheer: g.sheer, covers: cs };
     });
-    var r = tile.getBoundingClientRect();
-    m.style.right = Math.max(8, window.innerWidth - r.right) + "px";
-    m.style.bottom = Math.max(8, window.innerHeight - r.top + 4) + "px";
-    this._root.appendChild(m);
-    // composedPath, not e.target: at document level the target is retargeted to the card itself
-    var close = function (e) { if (e.composedPath().indexOf(m) === -1) { m.remove(); document.removeEventListener("pointerdown", close, true); } };
-    setTimeout(function () { document.addEventListener("pointerdown", close, true); }, 0);
+    this._openSheet({ name: area ? t("cw_title", { a: area.name }) : t("curtain"), icon: "i-curtain", status: "", rows: [], back: area ? function () { this._openAreaSheet(area); }.bind(this) : false });
+    var body = this._$("sheetBody"), sun = this._hass.states[this._config.sun_entity || "sun.sun"], night = !!sun && sun.state === "below_horizon";
+    body.innerHTML = groups.map(function (g) {
+      return '<div class="cw"><div class="cw-top"><b>' + g.label + '</b><span></span></div><div class="cw-wins' + (g.covers.length > 1 ? " two" : "") + '">' + g.covers.map(function (c) {
+        return '<div class="cw-win' + (night ? " night" : "") + '" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100"><div class="cf ' + (c.side === "left" ? "l" : "r") + (g.sheer ? " sheer" : "") + '"><i></i></div></div>';
+      }).join("") + '</div></div>';
+    }).join("") + '<p class="cw-hint"></p><div class="cw-acts"><button data-all="100">' + t("cw_open_all") + '</button><button data-all="0">' + t("cw_close_all") + '</button></div>';
+    this._cwSheet = groups;
+    var els = body.querySelectorAll(".cw");
+    groups.forEach(function (g, i) {
+      g.el = els[i];
+      var wins = g.el.querySelectorAll(".cw-win");
+      g.covers.forEach(function (c, k) { c.win = wins[k]; c.win.setAttribute("aria-label", self._cwName(c.id, g.label)); self._wireCurtain(c); });
+    });
+    body.querySelectorAll("[data-all]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var ids = [];
+        groups.forEach(function (g) { g.covers.forEach(function (c) { if (!self._cwInfo(c.id).off) ids.push(c.id); }); });
+        if (ids.length) self._cwMove(ids, +b.getAttribute("data-all"));
+      });
+    });
+    this._fillCurtainSheet();
+  }
+  _cwName(id, fallback) { var st = this._hass.states[id]; return (st && st.attributes.friendly_name) || fallback; }
+  // pos = what to draw: where it is heading while it moves, otherwise where it is
+  _cwInfo(id) {
+    var st = this._hass.states[id], s = st ? st.state : "unavailable", a = (st && st.attributes) || {}, p = (this._cwPend || {})[id];
+    var at = a.current_position != null ? +a.current_position : s === "open" || s === "opening" ? 100 : 0;
+    var to = p ? p.to : s === "opening" ? 100 : s === "closing" ? 0 : at;
+    return { off: s === "unavailable" || s === "unknown", moving: s === "opening" || s === "closing", at: at, pos: to, dir: p ? (p.to >= p.from ? 1 : -1) : s === "opening" ? 1 : s === "closing" ? -1 : 0, setPos: !!((a.supported_features || 0) & 4) };
+  }
+  // Curtain motors report their position only when they stop (and the old one again just before that), so the
+  // target is kept until the cover is there, or for 45 s.
+  _cwMove(ids, to) {
+    var self = this, all = this._cwPend = this._cwPend || {}, p = {}, r;
+    this._cwFail = false;
+    ids.forEach(function (id) {
+      var v = self._cwInfo(id);
+      if (Math.abs(v.at - to) <= 1 && !v.moving && !all[id]) return;
+      all[id] = p[id] = { to: to, from: v.pos };
+    });
+    var drop = function (fail) {
+      var hit = false;
+      Object.keys(p).forEach(function (id) { if (all[id] === p[id]) { delete all[id]; hit = true; } });
+      if (!hit) return;
+      if (fail) { self._cwFail = true; setTimeout(function () { self._cwFail = false; if (self._cwSheet) self._fillCurtainSheet(); }, 4000); }
+      if (self._cwSheet) self._fillCurtainSheet();
+    };
+    r = to === 100 || to === 0 ? this._hass.callService("cover", to ? "open_cover" : "close_cover", { entity_id: ids }) : this._hass.callService("cover", "set_cover_position", { entity_id: ids, position: to });
+    if (r && r.catch) r.catch(function () { drop(true); });
+    setTimeout(function () { drop(false); }, 45000);
+    this._fillCurtainSheet();
+  }
+  _wireCurtain(c) {
+    var self = this, win = c.win, d = null;
+    win.addEventListener("pointerdown", function (e) {
+      var v = self._cwInfo(c.id);
+      if (v.off || d || e.button > 0) return;
+      d = { id: e.pointerId, x: e.clientX, w: win.getBoundingClientRect().width || 1, p0: v.pos, moved: false };
+      try { win.setPointerCapture(e.pointerId); } catch (x) { /* synthetic event */ }
+    });
+    win.addEventListener("pointermove", function (e) {
+      if (!d || e.pointerId !== d.id) return;
+      var dx = e.clientX - d.x;
+      if (!d.moved && Math.abs(dx) < 6) return;
+      d.moved = true;
+      win.classList.add("drag");
+      var p = Math.round(d.p0 + (c.side === "left" ? -1 : 1) * dx / d.w * 100);
+      c.drag = p < 4 ? 0 : p > 96 ? 100 : p;
+      self._fillCurtainSheet();
+    });
+    var end = function (e) {
+      if (!d || e.pointerId !== d.id) return;
+      var q = d, p = c.drag, v = self._cwInfo(c.id);
+      d = null; c.drag = null;
+      win.classList.remove("drag");
+      if (e.type === "pointercancel" || v.off) { self._fillCurtainSheet(); return; }
+      if (!q.moved) p = v.pos > 0 ? 0 : 100;
+      else if (!v.setPos) p = p >= 50 ? 100 : 0;
+      if (q.moved && p === v.pos) { self._fillCurtainSheet(); return; }
+      self._cwMove([c.id], p);
+    };
+    win.addEventListener("pointerup", end);
+    win.addEventListener("pointercancel", end);
+    win.addEventListener("keydown", function (e) {
+      var v = self._cwInfo(c.id), step = { ArrowRight: 10, ArrowUp: 10, ArrowLeft: -10, ArrowDown: -10 }[e.key];
+      if (v.off || (!step && e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      var p = !step ? (v.pos > 0 ? 0 : 100) : v.setPos ? Math.max(0, Math.min(100, v.pos + step)) : step > 0 ? 100 : 0;
+      if (p !== v.pos) self._cwMove([c.id], p);
+    });
+  }
+  _fillCurtainSheet() {
+    var self = this, t = this._t.bind(this), all = this._cwPend || {}, set = function (el, k, v) { if (el[k] !== v) el[k] = v; };
+    if (!this._cwSheet) return;
+    this._cwSheet.forEach(function (g) {
+      var n = g.covers.length, txt = g.covers.map(function (c) {
+        var p = all[c.id], v = self._cwInfo(c.id);
+        if (p && !v.moving && Math.abs(v.at - p.to) <= 6) { delete all[c.id]; v = self._cwInfo(c.id); }
+        var drag = c.drag != null, pos = drag ? c.drag : v.pos, min = n > 1 ? 14 : 10, f = c.win.firstChild;
+        var s = v.off ? t("vm_offline") : !drag && v.dir ? t(v.dir > 0 ? "cw_opening" : "cw_closing") : pos === 0 ? t("c_closed") : pos === 100 ? t("c_open") : t("cw_pct", { n: pos });
+        f.style.width = (min + (100 - min) * (100 - pos) / 100) + "%";
+        f.style.setProperty("--n", n > 1 ? 6 : 11);
+        c.win.classList.toggle("off", v.off);
+        c.win.setAttribute("aria-valuenow", pos);
+        c.win.setAttribute("aria-valuetext", s);
+        c.win.setAttribute("aria-disabled", v.off);
+        return s;
+      });
+      var same = txt.every(function (x) { return x === txt[0]; });
+      set(g.el.querySelector(".cw-top span"), "textContent", same ? txt[0] : n === 2 ? t("cw_sides", { a: txt[0], b: txt[1] }) : txt.join(" · "));
+    });
+    set(this._root.querySelector(".cw-hint"), "textContent", t(this._cwFail ? "cw_failed" : "cw_hint"));
   }
 
   _moreInfo(entity_id) {
@@ -3033,8 +3235,9 @@ class FloorConsoleCard extends HTMLElement {
         });
         row.querySelector(".cmore").addEventListener("click", function (ev) {
           ev.stopPropagation();
-          if (cids.length === 1) { self._moreInfo(cids[0]); return; }
-          self._coverMenu(row, cids);
+          self._openCurtainSheet(Array.prototype.map.call(container.querySelectorAll(".curtain-tile"), function (x) {
+            return { label: x.getAttribute("data-kind"), sheer: x.hasAttribute("data-sheer"), ids: x.getAttribute("data-entities").split(",") };
+          }));
         });
         return;
       }
@@ -3054,7 +3257,7 @@ class FloorConsoleCard extends HTMLElement {
           row.querySelector(".lock-btn").addEventListener("click", doLock);
         } else row.querySelector(".dev-main").addEventListener("click", function () { self._toggle(devEntity); });
         // a lock never opens HA's more-info (its dialog carries an unlock control): own lock-only sheet instead
-        row.querySelector(".dev-more").addEventListener("click", function () { if (row.hasAttribute("data-lock")) self._openLockSheet(devEntity); else self._moreInfo(devEntity); });
+        row.querySelector(".dev-more").addEventListener("click", function () { if (row.hasAttribute("data-lock")) self._openLockSheet(devEntity); else if (devEntity.indexOf("vacuum.") === 0) self._openVacuumSheet(devEntity); else self._moreInfo(devEntity); });
         return;
       }
       var lightsAttr = row.getAttribute("data-group");
@@ -3122,6 +3325,9 @@ class FloorConsoleCard extends HTMLElement {
     this._currentArea = null;
     this._applOpen = null;
     this._lockSheet = null;
+    this._vacSheet = null;
+    this._cwSheet = null;
+    this._$("sheetMore").hidden = true;
     this._wxOpen = false;
     var $ = this._$;
     $("sheetBack").hidden = !a.back;
@@ -3248,6 +3454,9 @@ class FloorConsoleCard extends HTMLElement {
     this._currentArea = null;
     this._applOpen = null;
     this._lockSheet = null;
+    this._vacSheet = null;
+    this._cwSheet = null;
+    this._$("sheetMore").hidden = true;
     this._wxOpen = false;
   }
 
@@ -3630,18 +3839,11 @@ class FloorConsoleCard extends HTMLElement {
     if (cfg.vacuum) {
       var vacuum = get(cfg.vacuum);
       var vst = h.states[cfg.vacuum];
-      // integrations often repeat the name ("Mary  Mary"): collapse it
-      var vw = ((vst && vst.attributes.friendly_name) || this._t("vacuum")).trim().split(/\s+/);
-      var vh = vw.length / 2;
-      var vname = vw.length % 2 === 0 && vw.slice(0, vh).join(" ") === vw.slice(vh).join(" ") ? vw.slice(0, vh).join(" ") : vw.join(" ");
+      var vname = this._vacName(cfg.vacuum);
       var vkey = { cleaning: "vacuum_busy", returning: "vacuum_busy", paused: "vacuum_paused", error: "vacuum_error" }[vacuum];
       // paused/error with a reported fault: show the fault instead of the bare state
-      var verr = vst && vst.attributes.error ? String(vst.attributes.error).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : "";
-      var vp = { name: vname };
-      if ((vacuum === "paused" || vacuum === "error") && verr && verr !== "no_error" && verr !== "none") {
-        vkey = "vacuum_fault";
-        vp.fault = FCC_VAC_FAULT[verr] ? this._t("vf_" + FCC_VAC_FAULT[verr]) : this._t("vf_unknown");
-      }
+      var vp = { name: vname, fault: this._vacFault(vst) };
+      if (vp.fault) vkey = "vacuum_fault";
       if (vkey) out.push(this._badgeHTML(vacuum === "error" ? "--alert" : "--on", "i-vacuum", this._t(vkey, vp)).replace('class="badge"', 'class="badge" data-vac="1"'));
     }
     (cfg.appliances || []).forEach(function (a, i) {
@@ -4045,6 +4247,8 @@ class FloorConsoleCard extends HTMLElement {
       if (cs.textContent !== t1) cs.textContent = t1;
     }.bind(this));
     if (this._lockSheet) this._fillLockSheet();
+    if (this._vacSheet) this._fillVacSheet();
+    if (this._cwSheet) this._fillCurtainSheet();
     var openRows = this._root.querySelectorAll(".sheet-body .row, .sheet-body .master-toggle, .sheet-body .dev-tile, .sheet-body .curtain-tile");
     openRows.forEach(function (row) {
       var curtainIds = row.getAttribute("data-entities");
@@ -4434,8 +4638,19 @@ class FloorConsoleCard extends HTMLElement {
 '.curtain-tile .cmain{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 4px;border:none;background:none;color:inherit;font:inherit;cursor:pointer}' +
 '.curtain-tile .cmain svg{width:15px;height:15px;stroke:currentColor;flex:none}' +
 '.curtain-tile .dev-more{width:30px;border-radius:0;color:inherit;border-left-color:color-mix(in srgb,var(--accent) 30%,transparent)}' +
-'.cmenu{position:fixed;z-index:9999;display:flex;flex-direction:column;min-width:140px;max-width:70vw;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);box-shadow:0 6px 24px rgba(0,0,0,.3);overflow:hidden}' +
-'.cmenu button{padding:11px 14px;border:none;border-bottom:1px solid var(--line);background:none;color:var(--fg);font:inherit;font-size:.82rem;text-align:left;cursor:pointer}.cmenu button:last-child{border-bottom:none}' +
+'.cw{margin-top:12px}.cw:first-child{margin-top:4px}.cw-top{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 6px;font-size:.86rem}.cw-top b{font-weight:600;color:var(--fg)}.cw-top span{font-size:.76rem;color:var(--fg-dim);font-variant-numeric:tabular-nums}' +
+'.cw-win{position:relative;height:118px;border-radius:12px;overflow:hidden;border:1px solid var(--line);cursor:grab;touch-action:pan-y;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;background:linear-gradient(180deg,#a9cde6 0%,#d8e8ee 62%,#a9bd8e 63%,#8fa878 100%)}.cw-win.night{background:linear-gradient(180deg,#16202f 0%,#26354a 62%,#1b2620 63%,#141c17 100%)}' +
+'.cw-win::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(33.3% - 2px),var(--fr) 0,var(--fr) calc(33.3% + 2px),transparent 0,transparent calc(66.6% - 2px),var(--fr) 0,var(--fr) calc(66.6% + 2px),transparent 0);--fr:rgba(255,255,255,.75)}.cw-win.night::before{--fr:rgba(255,255,255,.13)}' +
+'.cw-win::after{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:color-mix(in srgb,var(--accent) 60%,#4a3a26);z-index:3}' +
+'.cf{position:absolute;top:4px;bottom:0;--c:#b89f78;background-color:var(--c);background-image:linear-gradient(90deg,rgba(0,0,0,.24),rgba(255,255,255,.2) 45%,rgba(0,0,0,.06) 75%,rgba(0,0,0,.24));background-size:calc(100% / var(--n)) 100%;box-shadow:0 0 10px rgba(0,0,0,.28);transition:width .35s cubic-bezier(.2,.8,.2,1)}.cf.l{left:0}.cf.r{right:0}.cw-win.drag .cf{transition:none}' +
+'.cf.sheer{--c:rgba(255,255,255,.66);background-image:linear-gradient(90deg,rgba(90,100,110,.2),rgba(255,255,255,.35) 50%,rgba(90,100,110,.2));box-shadow:0 0 6px rgba(0,0,0,.12)}.night .cf{--c:#8d7857}.night .cf.sheer{--c:rgba(205,210,220,.36)}' +
+'.cf i{position:absolute;top:50%;width:5px;height:34px;margin-top:-17px;border-radius:3px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}.cf.l i{right:5px}.cf.r i{left:5px}' +
+'.cw-wins{display:flex;border-radius:12px}.cw-wins .cw-win{flex:1;min-width:0}.cw-wins.two{gap:38px;background:color-mix(in srgb,var(--fg) 9%,transparent)}.two .cw-win:first-child{border-radius:12px 0 0 12px}.two .cw-win:last-child{border-radius:0 12px 12px 0}.two .cw-win::before{background:linear-gradient(90deg,transparent calc(50% - 2px),var(--fr) 0,var(--fr) calc(50% + 2px),transparent 0)}' +
+'.cw-win.off{cursor:default;opacity:.45;filter:grayscale(1)}.cw-win.off .cf i{display:none}.cw-win:focus{outline:none}.cw-win:focus-visible{outline:2px solid var(--accent);outline-offset:2px}' +
+'.cw-hint{margin:10px 0 0;text-align:center;font-size:.72rem;color:var(--fg-dim)}.cw-acts{display:flex;gap:8px;margin-top:12px}.cw-acts button{flex:1;padding:12px;border-radius:999px;font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--accent-strong)}.cw-acts button:active{transform:scale(.98)}' +
+'.vm-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}.vm{min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 4px 13px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg-dim);font:inherit;cursor:pointer}.vm svg{height:26px;stroke:currentColor}.vm b{font-size:.86rem;font-weight:600;color:var(--fg)}' +
+'.vm.on{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:var(--accent);color:var(--accent-strong)}.vm.on b{color:var(--accent-strong);font-weight:700}.vm.pend{border-style:dashed}.vm:disabled{opacity:.45;cursor:default}.vm:not(:disabled):active{transform:scale(.97)}' +
+'.vm-note{margin:8px 0 0;text-align:center;font-size:.74rem;color:var(--fg-dim)}.vm-alert{color:var(--alert)}.vm-acts{display:flex;gap:8px;margin-top:14px}.vm-acts button{padding:13px;border-radius:999px;font:inherit;font-size:.92rem;font-weight:700;cursor:pointer}.vm-go{flex:2;border:1px solid var(--accent);background:var(--accent);color:var(--surface)}.vm-dock{flex:1;border:1px solid var(--line);background:none;color:var(--fg)}.vm-acts button:disabled{opacity:.4;cursor:default}.sheet-more{font-size:1.05rem}' +
 '.row ha-switch{flex:none}' +
 '.row.gate{cursor:pointer}' +
 '.cgroup{grid-column:1/-1}' +
@@ -4525,7 +4740,7 @@ class FloorConsoleCard extends HTMLElement {
 '</div>' +
 '<div class="visitorbar" id="visitorBar" hidden><button class="visitorbtn" id="visitorBtn"><span class="icon"></span><span class="plabel"><b>' + this._t("visitor_bar") + '</b><span>' + this._t("visitor_tap") + '</span></span><span class="go">' + this._t("view") + '</span></button></div>' +
 '<div class="rainfx" id="rainFx" hidden><div class="rainmist" id="rainMist"></div><canvas id="rainCv"></canvas></div>' +
-'<div class="scrim" id="scrim"><div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sheet-grab"></div><div class="sheet-head"><button class="sheet-back" id="sheetBack" aria-label="' + this._t("back") + '" hidden>‹</button><div class="icon" id="sheetIcon"></div><div class="sheet-titles"><h3 id="sheetTitle"></h3><p id="sheetSub"></p></div><button class="sheet-close" id="sheetClose" aria-label="' + this._t("close") + '">✕</button></div><div class="sheet-body" id="sheetBody"></div></div></div>' +
+'<div class="scrim" id="scrim"><div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sheet-grab"></div><div class="sheet-head"><button class="sheet-back" id="sheetBack" aria-label="' + this._t("back") + '" hidden>‹</button><div class="icon" id="sheetIcon"></div><div class="sheet-titles"><h3 id="sheetTitle"></h3><p id="sheetSub"></p></div><button class="sheet-close sheet-more" id="sheetMore" aria-label="' + this._t("details") + '" hidden>⋯</button><button class="sheet-close" id="sheetClose" aria-label="' + this._t("close") + '">✕</button></div><div class="sheet-body" id="sheetBody"></div></div></div>' +
 '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
 '<g id="i-car" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l1.5-5.5A2 2 0 0 1 6.4 9h11.2a2 2 0 0 1 1.9 1.5L21 16"/><path d="M3 16h18v3a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><circle cx="7.5" cy="16" r="1.1"/><circle cx="16.5" cy="16" r="1.1"/></g>' +
 '<g id="i-lock" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r=".9" fill="currentColor" stroke="none"/></g>' +
