@@ -7,6 +7,7 @@ floor / area / device / entity registries, so the card config only holds excepti
 - Status badges (lights / fans / A/C / curtains on, weather, away, vacuum, washer / dryer, armed alarm)
 - Round **Areas** button opening an area picker bottom sheet, then a per-area control sheet
 - Gate row with a clear Open / Close button and live camera
+- Pop-ups of its own for air-con, fans, dimmable lights, speakers, LG webOS TVs (as a remote), vacuums and curtains; Home Assistant's dialog stays one tap away behind "⋯"
 - Camera sheets with a fixed aspect-ratio box and a blurred "last frame" loading cover
 - Zone-occupancy buttons, visitor (doorbell) pop-up with talk-back, sleep / power / alarm quick actions
 - Themes: `walnut` (default), `slate`, `light`, `auto` (follows the HA theme) + per-colour overrides

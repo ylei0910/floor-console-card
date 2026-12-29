@@ -269,6 +269,13 @@ var FCC_I18N = {
     "sp_playing": "播放中",
     "sp_paused": "已暂停",
     "vs_error": "故障",
+    "dv_on": "已开", "dv_off": "已关", "dv_speed": "风速", "dv_level": "{n} 档", "dv_auto": "自动", "dv_room": "室内 {n}°", "dv_failed": "没有成功，请再试一次",
+    "ac_cool": "制冷", "ac_dry": "除湿", "ac_fan_only": "送风", "ac_heat": "制热", "ac_auto": "自动", "ac_heat_cool": "自动", "ac_on": "开冷气", "ac_off": "关冷气",
+    "fm_silent": "静音", "fm_low": "低", "fm_medium": "中", "fm_high": "高", "fm_full": "最强",
+    "fn_nature": "自然风", "fn_sleep": "睡眠", "fn_reverse": "反转", "fn_on": "开风扇", "fn_off": "关风扇",
+    "lt_bright": "亮度", "lt_temp": "色温", "lt_warm": "暖光", "lt_neutral": "自然光", "lt_cold": "白光", "lt_on": "开灯", "lt_off": "关灯",
+    "mp_volume": "音量", "mp_idle": "没有播放", "mp_prev": "上一首", "mp_next": "下一首", "mp_play": "播放", "mp_pause": "暂停", "mp_mute": "静音", "mp_on": "打开", "mp_off": "关闭", "mp_louder": "音量加", "mp_softer": "音量减",
+    "tv_back": "返回", "tv_home": "主页", "tv_up": "上", "tv_down": "下", "tv_left": "左", "tv_right": "右", "tv_screen": "熄屏", "tv_dark": "屏幕已熄", "tv_on": "开电视", "tv_off": "关电视", "tv_is_off": "电视已关，请用遥控器打开",
     "cw_title": "{a}窗帘", "cw_hint": "左右拖动窗帘，轻点开关", "cw_open_all": "全部打开", "cw_close_all": "全部关上", "cw_pct": "开 {n}%", "cw_opening": "正在打开…", "cw_closing": "正在关上…", "cw_sides": "左 {a} · 右 {b}", "cw_failed": "没有移动成功，请再试一次",
     "vm_sweeping": "扫地", "vm_mopping": "拖地", "vm_sweeping_and_mopping": "扫拖", "vm_mopping_after_sweeping": "先扫后拖",
     "vm_start": "开始清扫", "vm_resume": "继续清扫", "vm_pause": "暂停", "vm_dock": "回充", "vm_battery": "电量 {n}%", "vm_offline": "离线", "vm_washing": "洗拖布中", "vm_to_wash": "回去洗拖布",
@@ -469,6 +476,13 @@ var FCC_I18N = {
     "sp_playing": "Playing",
     "sp_paused": "Paused",
     "vs_error": "Error",
+    "dv_on": "On", "dv_off": "Off", "dv_speed": "Fan speed", "dv_level": "Speed {n}", "dv_auto": "Auto", "dv_room": "Room {n}°", "dv_failed": "That didn't work, please try again",
+    "ac_cool": "Cool", "ac_dry": "Dry", "ac_fan_only": "Fan", "ac_heat": "Heat", "ac_auto": "Auto", "ac_heat_cool": "Auto", "ac_on": "Turn on", "ac_off": "Turn off",
+    "fm_silent": "Silent", "fm_low": "Low", "fm_medium": "Medium", "fm_high": "High", "fm_full": "Max",
+    "fn_nature": "Natural", "fn_sleep": "Sleep", "fn_reverse": "Reverse", "fn_on": "Turn on", "fn_off": "Turn off",
+    "lt_bright": "Brightness", "lt_temp": "Colour temperature", "lt_warm": "Warm", "lt_neutral": "Neutral", "lt_cold": "Cool", "lt_on": "Turn on", "lt_off": "Turn off",
+    "mp_volume": "Volume", "mp_idle": "Nothing playing", "mp_prev": "Previous", "mp_next": "Next", "mp_play": "Play", "mp_pause": "Pause", "mp_mute": "Mute", "mp_on": "Turn on", "mp_off": "Turn off", "mp_louder": "Volume up", "mp_softer": "Volume down",
+    "tv_back": "Back", "tv_home": "Home", "tv_up": "Up", "tv_down": "Down", "tv_left": "Left", "tv_right": "Right", "tv_screen": "Screen off", "tv_dark": "Screen off", "tv_on": "Turn on", "tv_off": "Turn off", "tv_is_off": "The TV is off, use its remote to turn it on",
     "cw_title": "{a} curtains", "cw_hint": "Drag a curtain, or tap to open / close", "cw_open_all": "Open all", "cw_close_all": "Close all", "cw_pct": "Open {n}%", "cw_opening": "Opening…", "cw_closing": "Closing…", "cw_sides": "Left {a} · Right {b}", "cw_failed": "It didn't move, please try again",
     "vm_sweeping": "Vacuum", "vm_mopping": "Mop", "vm_sweeping_and_mopping": "Vacuum + mop", "vm_mopping_after_sweeping": "Vacuum, then mop",
     "vm_start": "Start cleaning", "vm_resume": "Resume", "vm_pause": "Pause", "vm_dock": "Dock", "vm_battery": "Battery {n}%", "vm_offline": "Offline", "vm_washing": "Washing the mop", "vm_to_wash": "Going to wash the mop",
@@ -935,6 +949,21 @@ var FCC_FP_BADGES = [
   // the exhaust's inward rings sit on its own badge, not round the whole room pin
   return '<i class="fp-d fp-d-' + b[0] + '"><svg viewBox="0 0 24 24">' + b[1] + '</svg>' + (b[0] === "exh" ? FCC_FP_EXH_RINGS : '') + '</i>';
 }).join("");
+// tile icons of the device sheets (24 x 24, stroked)
+var FCC_DEV_ICON = {
+  cool: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>',
+  dry: '<path d="M12 3.5c3.4 4.2 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.1-5.8 5.5-10z"/>',
+  fan_only: '<path d="M3 9h9.5a2.6 2.6 0 1 0-2.6-2.6M3 13h14.5a2.6 2.6 0 1 1-2.6 2.6M3 17h7"/>',
+  heat: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
+  auto: '<path d="M4 12h16M12 4v16"/>',
+  nature: '<path d="M5 19c0-9 5-14 15-14 0 10-5 15-13 14M5 19c2-5 5-8 9-9.5"/>',
+  sleep: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+  reverse: '<path d="M4.5 12a7.5 7.5 0 0 1 13-5.1L20 9.5M20 4.5v5h-5M19.5 12a7.5 7.5 0 0 1-13 5.1L4 14.5M4 19.5v-5h5"/>',
+  pause: '<path d="M8.5 5v14M15.5 5v14"/>', play: '<path d="M8 5v14l11-7z"/>',
+  mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>',
+  screen: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 20.5h8M4 20 20 3"/>'
+};
+FCC_DEV_ICON.heat_cool = FCC_DEV_ICON.auto;
 var FCC_FP_LIGHT = { "fp-ground": "#e2dbd0", "fp-plinth": "#c9c0b2", "fp-wall": "#ffffff", "fp-wall-face": "#d6cdbf", "fp-wall-side": "#bdb2a1", "fp-room": "#e9dfcd", "fp-wet": "#d5dadd", "fp-wood": "#e0caab", "fp-terrace": "#dbcdb9", "fp-court": "#ddd4c2", "fp-grass": "#c4d0ab", "fp-verge": "#d6dbc8", "fp-pave": "#bcb8b1", "fp-cast": "rgba(70,55,35,.28)", "fp-stair": "#d9d6d1", "fp-step": "#4f4a44", "fp-line": "#bfb7ab", "fp-gate": "#2e2b29", "fp-gate-slat": "#55504b", "fp-gate-frame": "#f5f3ef", "fp-cup-top": "#b38d66", "fp-cup-face": "#9b7653", "fp-cup-side": "#7e5e41", "fp-glow": "255,190,100", "fp-fan": "#9b4fc8", "fp-exh": "#1fa5d6", "fp-pres": "#7cc0f0", "fp-ac": "#2e78d2", "fp-media": "#4a4540", "fp-curtain": "#d9a900", "fp-play": "#14a39a" };
 var FCC_FP_DARK = { "fp-ground": "#252220", "fp-plinth": "#151312", "fp-wall": "#6e665d", "fp-wall-face": "#4a443e", "fp-wall-side": "#38332f", "fp-room": "#37322c", "fp-wet": "#303336", "fp-wood": "#413529", "fp-terrace": "#2e2925", "fp-court": "#2b2723", "fp-grass": "#323d2a", "fp-verge": "#2a3224", "fp-pave": "#22201e", "fp-cast": "rgba(0,0,0,.55)", "fp-stair": "#4a4540", "fp-step": "#000000", "fp-line": "#2a2623", "fp-gate": "#1c1a19", "fp-gate-slat": "#4a4541", "fp-gate-frame": "#a6a199", "fp-cup-top": "#6a5240", "fp-cup-face": "#574334", "fp-cup-side": "#45352a", "fp-glow": "255,180,90", "fp-fan": "#c79cec", "fp-exh": "#6fcff0", "fp-pres": "#3f92d6", "fp-ac": "#78b0ef", "fp-media": "#ddd6cb", "fp-curtain": "#f0cc3e", "fp-play": "#3cc9bf" };
 
@@ -2009,7 +2038,7 @@ class FloorConsoleCard extends HTMLElement {
     this._rainSetup();
 
     $("sheetClose").addEventListener("click", this._closeSheet.bind(this));
-    $("sheetMore").addEventListener("click", function () { if (this._vacSheet) this._moreInfo(this._vacSheet); }.bind(this));
+    $("sheetMore").addEventListener("click", function () { var id = this._vacSheet || (this._dev && this._dev.id); if (id) this._moreInfo(id); }.bind(this));
     $("sheetBack").addEventListener("click", function () { this._navBack = true; if (this._backFn) this._backFn(); this._navBack = false; }.bind(this));
     $("scrim").addEventListener("click", function (e) { if (e.target === $("scrim")) this._closeSheet(); }.bind(this));
     $("radialTrigger").addEventListener("click", this._openAreaList.bind(this));
@@ -2823,6 +2852,7 @@ class FloorConsoleCard extends HTMLElement {
     var st = this._hass.states[sensorId];
     var ids = this._floorIds(st);
     this._openSheet({ name: title, icon: icon, status: this._t("n_devices", { n: ids.length }), rows: [] });
+    this._listArgs = [sensorId, title, icon];
     var body = this._$("sheetBody");
     var areas = this._AREAS;
     var matched = {};
@@ -2980,6 +3010,254 @@ class FloorConsoleCard extends HTMLElement {
 
   _curtainText(nOpen, n) {
     return nOpen === 0 ? this._t("c_closed") : (nOpen === n ? this._t("c_open") : this._t("c_part", { a: nOpen, b: n }));
+  }
+
+  // Device sheets (air-con, fan, light, speaker, TV): the few controls used every day, drawn large; everything else
+  // stays in HA's dialog behind the header's "⋯". A device without such controls (an on / off light) opens HA's dialog.
+  _devKind(id) {
+    var st = this._hass.states[id], d = id.split(".")[0], a = (st && st.attributes) || {}, f = a.supported_features || 0;
+    if (!st) return "";
+    if (d === "climate") return "ac";
+    if (d === "fan") return f & 1 ? "fan" : "";
+    if (d === "light") return (a.supported_color_modes || []).some(function (m) { return m !== "onoff" && m !== "unknown"; }) ? "light" : "";
+    if (d !== "media_player") return "";
+    var e = (this._hass.entities || {})[id];
+    if (e && e.platform === "webostv") return "tv";
+    return f & (1 | 4 | 1024 | 16384) ? "media" : "";
+  }
+  _details(id) {
+    if (id.indexOf("vacuum.") === 0 && this._currentArea) this._openVacuumSheet(id);
+    else if (this._devKind(id)) this._openDevSheet(id);
+    else this._moreInfo(id);
+  }
+  _openDevSheet(id) {
+    var o = (((this._config || {}).entities || {})[id]) || {}, st = this._hass.states[id], self = this;
+    var area = this._currentArea, list = this._listArgs, d = id.split(".")[0];
+    var back = area ? function () { self._openAreaSheet(area); } : list ? function () { self._openEntityListSheet(list[0], list[1], list[2]); } : false;
+    this._openSheet({ name: o.name || this._cleanName(st.attributes.friendly_name) || id, icon: o.icon || this._iconFor(id, d, this._config || {}), status: "", rows: [], back: back });
+    var el = document.createElement("div");
+    el.className = "dv";
+    el.innerHTML = '<div></div><div></div>';
+    this._$("sheetBody").innerHTML = "";
+    this._$("sheetBody").appendChild(el);
+    this._dev = { id: id, kind: this._devKind(id), el: el, want: {}, html: [] };
+    this._$("sheetMore").hidden = false;
+    this._wireDev(this._dev);
+    this._fillDevSheet();
+  }
+  // what to show for one value: the finger while dragging, then what was asked for until the device reports it (8 s at most)
+  _dv(key, actual) {
+    var w = this._dev.want[key];
+    if (!w) return actual;
+    if (!w.hold && (typeof w.v === "number" && typeof actual === "number" ? Math.abs(w.v - actual) <= (w.tol || 0) : w.v === actual)) { delete this._dev.want[key]; return actual; }
+    return w.v;
+  }
+  _devHold(key, v) { this._dev.want[key] = { v: v, hold: true }; this._fillDevSheet(); }
+  _devCall(want, domain, service, data, tol) {
+    var self = this, dev = this._dev, mine = {}, keys = Object.keys(want || {}), r;
+    keys.forEach(function (k) { dev.want[k] = mine[k] = { v: want[k], tol: tol }; });
+    var drop = function (fail) {
+      keys.forEach(function (k) { if (dev.want[k] === mine[k]) delete dev.want[k]; });
+      if (fail) { dev.fail = true; clearTimeout(dev.failT); dev.failT = setTimeout(function () { dev.fail = false; if (self._dev === dev) self._fillDevSheet(); }, 4000); }
+      if (self._dev === dev) self._fillDevSheet();
+    };
+    r = this._hass.callService(domain, service, Object.assign({ entity_id: dev.id }, data || {}));
+    if (r && r.catch) r.catch(function () { drop(true); });
+    if (keys.length) setTimeout(function () { drop(false); }, 8000);
+    this._fillDevSheet();
+  }
+  _devInfo() {
+    var dev = this._dev, id = dev.id, st = this._hass.states[id] || { state: "unavailable", attributes: {} }, a = st.attributes, f = a.supported_features || 0, self = this;
+    var gone = st.state === "unavailable" || st.state === "unknown", v = { a: a, f: f, gone: gone }, dv = this._dv.bind(this);
+    if (dev.kind === "ac") {
+      v.mode = dv("mode", st.state);
+      v.on = !gone && dv("on", v.mode !== "off");
+      v.temp = dv("temp", a.temperature);
+      v.fan = dv("fan", a.fan_mode);
+      v.levels = (a.fan_modes || []).filter(function (m) { return m !== "auto"; });
+      v.modes = ["cool", "dry", "fan_only", "heat", "heat_cool", "auto"].filter(function (m) { return (a.hvac_modes || []).indexOf(m) !== -1; }).slice(0, 3);
+    } else if (dev.kind === "fan") {
+      v.step = a.percentage_step || 100;
+      v.n = Math.max(1, Math.round(100 / v.step));
+      v.on = !gone && dv("on", st.state === "on");
+      v.speed = dv("speed", Math.round((a.percentage || 0) / v.step));
+      v.preset = dv("preset", a.preset_mode || "");
+      v.rev = dv("rev", a.direction === "reverse");
+      v.presets = [["nature", /^natur/i], ["sleep", /^sleep/i]].map(function (p) { return [p[0], (a.preset_modes || []).filter(function (m) { return p[1].test(m); })[0]]; }).filter(function (p) { return p[1]; });
+    } else if (dev.kind === "light") {
+      v.on = !gone && dv("on", st.state === "on");
+      v.bright = dv("bright", st.state === "on" ? a.brightness == null ? 100 : Math.max(1, Math.round(a.brightness / 2.55)) : 0);
+      v.ct = (a.supported_color_modes || []).indexOf("color_temp") !== -1;
+      v.min = a.min_color_temp_kelvin || 2700;
+      v.max = a.max_color_temp_kelvin || 6500;
+      v.kelvin = dv("kelvin", st.state === "on" && a.color_mode === "color_temp" && a.color_temp_kelvin ? a.color_temp_kelvin : null);
+    } else {
+      v.playing = dv("playing", dev.kind === "tv" ? st.state === "playing" : st.state === "playing" && !this._tvIdle(id));
+      v.on = dv("on", !gone && st.state !== "off" && st.state !== "standby");
+      v.vol = dv("vol", a.volume_level == null ? null : Math.round(a.volume_level * 100));
+      v.mute = dv("mute", !!a.is_volume_muted);
+      if (dev.kind === "tv") {
+        var ents = this._hass.entities || {}, me = ents[id] || {};
+        v.scr = me.device_id && Object.keys(ents).filter(function (x) { return ents[x].device_id === me.device_id && /^switch\..*_screen$/.test(x); })[0];
+        var ss = v.scr && self._hass.states[v.scr];
+        if (!ss || ss.state === "unavailable") v.scr = null;
+        v.dark = !!v.scr && dv("dark", ss.state === "off");
+      }
+    }
+    return v;
+  }
+  _kelvinColor(k) {
+    var t = Math.max(0, Math.min(1, (k - 2700) / 3800)), a = [255, 179, 92], m = [255, 238, 214], b = [214, 228, 255];
+    var mix = function (p, q, u) { return p.map(function (x, i) { return Math.round(x + (q[i] - x) * u); }); };
+    return "rgb(" + (t < 0.5 ? mix(a, m, t * 2) : mix(m, b, t * 2 - 1)).join(",") + ")";
+  }
+  _fillDevSheet() {
+    var dev = this._dev, self = this, t = this._t.bind(this), esc = function (x) { return String(x == null ? "" : x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); };
+    if (!dev) return;
+    var v = this._devInfo(), a = v.a, top = "", h = "", sub;
+    var svg = function (d, fill) { return '<svg viewBox="0 0 24 24" ' + (fill ? 'class="fl"' : 'fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"') + '>' + d + '</svg>'; };
+    var tile = function (act, val, label, on, ic) { return '<button class="vm' + (on ? " on" : "") + '" data-act="' + act + '" data-val="' + esc(val) + '" aria-pressed="' + !!on + '">' + svg(FCC_DEV_ICON[ic || val] || "") + '<b>' + esc(label) + '</b></button>'; };
+    var row = function (tiles) { return tiles.length ? '<div class="vm-row dv-row" style="grid-template-columns:repeat(' + tiles.length + ',1fr)">' + tiles.join("") + '</div>' : ""; };
+    var head = function (l, x) { return '<div class="dv-h"><b>' + l + '</b><span>' + esc(x) + '</span></div>'; };
+    var steps = function (n, k) { var o = ""; for (var i = 1; i <= n; i++) o += '<i class="' + (i <= k ? "on" : "") + '" style="height:' + (26 + 74 * i / n) + '%"></i>'; return '<div class="dv-steps" data-bar="speed">' + o + '</div>'; };
+    var go = function (on, lon, loff) { return '<div class="vm-acts"><button class="vm-go' + (on ? " off" : "") + '" data-act="power">' + t(on ? loff : lon) + '</button></div>'; };
+    var bar = function (key, p, color, cls) { return '<div class="dv-bar' + (cls || "") + '" data-bar="' + key + '">' + (color ? '<div class="fi" style="width:' + p + '%;background:' + color + '"></div>' : "") + (p == null ? "" : '<div class="kn" style="left:' + (color ? 'max(16px,' + p + '%)' : 'clamp(10px,' + p + '%,calc(100% - 10px))') + '"></div>') + '</div>'; };
+    var volume = function () {
+      if (v.f & 4 && dev.kind === "media") return head(t("mp_volume"), v.mute ? t("mp_mute") : (v.vol || 0) + "%") + bar("vol", v.vol || 0, "var(--accent)", " s");
+      if (!(v.f & (4 | 1024))) return "";
+      return '<div class="dv-vol"><button data-act="vol" data-val="down" aria-label="' + t("mp_softer") + '">−</button><span>' + t("mp_volume") + ' <b>' + (v.mute ? t("mp_mute") : v.vol == null ? "" : v.vol) + '</b></span><button data-act="vol" data-val="up" aria-label="' + t("mp_louder") + '">+</button></div>';
+    };
+    if (dev.kind === "ac") {
+      var lv = v.levels.indexOf(v.fan), fl = function (m) { var k = "fm_" + m, x = t(k); return x === k ? m : x; };
+      sub = v.on ? t(v.mode === "off" ? "dv_on" : "ac_" + v.mode) : t("dv_off");
+      if (a.current_temperature != null) sub += " · " + t("dv_room", { n: a.current_temperature });
+      if (v.temp != null) h += '<div class="dv-temp' + (v.on ? "" : " dim") + '"><button data-act="temp" data-val="-1" aria-label="-"' + (v.on ? "" : " disabled") + '>−</button><div>' + v.temp + '<sup>°</sup></div><button data-act="temp" data-val="1" aria-label="+"' + (v.on ? "" : " disabled") + '>+</button></div>';
+      h += row(v.modes.map(function (m) { return tile("mode", m, t("ac_" + m), v.on && v.mode === m); }));
+      if (v.levels.length) h += '<div class="' + (v.on ? "" : "dv-off") + '">' + head(t("dv_speed"), v.fan === "auto" ? t("dv_auto") : lv < 0 ? "" : fl(v.fan)) + '<div class="dv-st">' + ((a.fan_modes || []).indexOf("auto") !== -1 ? '<button class="dv-auto' + (v.fan === "auto" ? " on" : "") + '" data-act="fanauto">' + t("dv_auto") + '</button>' : "") + steps(v.levels.length, lv + 1) + '</div></div>';
+      h += go(v.on, "ac_on", "ac_off");
+    } else if (dev.kind === "fan") {
+      var pr = v.presets.filter(function (p) { return p[1] === v.preset; })[0];
+      sub = !v.on ? t("dv_off") : (pr ? t("fn_" + pr[0]) : t("dv_level", { n: v.speed })) + (v.rev ? " · " + t("fn_reverse") : "");
+      top = '<div class="dv-fan"><button data-act="power" aria-label="' + t(v.on ? "fn_off" : "fn_on") + '"><svg viewBox="0 0 120 120" class="' + (v.on ? "" : "off") + '"><circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-opacity=".2"/><g class="bl">' +
+        [0, 120, 240].map(function (d) { return '<path transform="rotate(' + d + ' 60 60)" d="M55 53C47 38 46 19 53 7c9-3 18 1 19 8 1 14-3 27-8 38z" fill="currentColor" fill-opacity=".75"/>'; }).join("") + '</g><circle cx="60" cy="60" r="10" fill="currentColor"/></svg></button></div>';
+      h = head(t("dv_speed"), v.on ? t("dv_level", { n: v.speed }) : t("dv_off")) + steps(v.n, v.on ? v.speed : 0);
+      var ft = v.presets.map(function (p) { return tile("preset", p[1], t("fn_" + p[0]), v.on && v.preset === p[1], p[0]); });
+      if (v.f & 4) ft.push(tile("rev", "reverse", t("fn_reverse"), v.rev));
+      h += row(ft) + go(v.on, "fn_on", "fn_off");
+    } else if (dev.kind === "light") {
+      var col = v.kelvin ? this._kelvinColor(v.kelvin) : Array.isArray(a.rgb_color) ? "rgb(" + a.rgb_color.join(",") + ")" : "#ffd9a0";
+      sub = t(v.on ? "dv_on" : "dv_off");
+      h = head(t("lt_bright"), v.on ? v.bright + "%" : t("dv_off")) + bar("bright", v.on ? v.bright : 0, col);
+      if (v.ct) h += head(t("lt_temp"), !v.on || !v.kelvin ? "" : t(v.kelvin < 3300 ? "lt_warm" : v.kelvin < 4800 ? "lt_neutral" : "lt_cold")) + bar("kelvin", v.kelvin ? Math.max(0, Math.min(100, (v.kelvin - v.min) / (v.max - v.min) * 100)) : null, "", " s ct" + (v.on ? "" : " dim"));
+      h += go(v.on, "lt_on", "lt_off");
+    } else if (dev.kind === "tv") {
+      var tk = function (val, label, d, cls) { return '<button class="' + cls + '" data-act="key" data-val="' + val + '" aria-label="' + t(label) + '">' + svg(d) + '</button>'; };
+      sub = !v.on ? t("dv_off") : v.dark ? t("tv_dark") : [a.source, v.playing ? t("sp_playing") : self._hass.states[dev.id].state === "paused" ? t("sp_paused") : ""].filter(Boolean).join(" · ") || t("dv_on");
+      if (!v.on) h = v.f & 128 ? go(false, "tv_on", "tv_off") : '<p class="vm-note dv-tvoff">' + t("tv_is_off") + '</p>';
+      else {
+        h = '<div class="dv-rc"><div class="sd">' + tk("BACK", "tv_back", '<path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/>', "rb") + '<span>' + t("tv_back") + '</span></div><div class="pad">' +
+          tk("UP", "tv_up", '<path d="m6 15 6-6 6 6"/>', "u") + tk("LEFT", "tv_left", '<path d="m15 6-6 6 6 6"/>', "l") + '<button class="ok" data-act="key" data-val="ENTER">OK</button>' + tk("RIGHT", "tv_right", '<path d="m9 6 6 6-6 6"/>', "r") + tk("DOWN", "tv_down", '<path d="m6 9 6 6 6-6"/>', "d") +
+          '</div><div class="sd">' + tk("HOME", "tv_home", '<path d="M4 11.5 12 4l8 7.5M6.5 10v9.5h11V10"/>', "rb") + '<span>' + t("tv_home") + '</span></div></div>' + volume();
+        var tt = [tile("play", "play", t(v.playing ? "mp_pause" : "mp_play"), false, v.playing ? "pause" : "play"), tile("mute", "mute", t("mp_mute"), v.mute)];
+        if (v.scr) tt.push(tile("screen", "screen", t("tv_screen"), v.dark));
+        h += row(tt) + go(true, "tv_on", "tv_off");
+      }
+    } else {
+      var live = v.playing || this._hass.states[dev.id].state === "paused";
+      sub = !v.on ? t("dv_off") : v.playing ? t("sp_playing") : live ? t("sp_paused") : t("mp_idle");
+      if (v.on) {
+        h = '<div class="dv-np"><b>' + esc(live && (a.media_title || a.source) || t("mp_idle")) + '</b><span>' + esc(live ? a.media_artist : "") + '</span></div><div class="dv-tr">' +
+          (v.f & 16 ? '<button data-act="prev" aria-label="' + t("mp_prev") + '">' + svg('<path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/>', 1) + '</button>' : "") +
+          (v.f & (1 | 16384) ? '<button class="pl" data-act="play" aria-label="' + t(v.playing ? "mp_pause" : "mp_play") + '">' + svg(v.playing ? '<path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/>' : '<path d="M8 4.5v15L20 12z"/>', 1) + '</button>' : "") +
+          (v.f & 32 ? '<button data-act="next" aria-label="' + t("mp_next") + '">' + svg('<path d="M15.5 5H18v14h-2.5zM4 5v14l10.5-7z"/>', 1) + '</button>' : "") + '</div>' + volume();
+      }
+      // a speaker has no real off, and a Sonos reports none
+      if (v.on ? v.f & 256 : v.f & 128) h += go(v.on, "mp_on", "mp_off");
+    }
+    var gone = v.gone && dev.kind !== "tv";
+    if (gone) sub = t("vm_offline");
+    dev.el.classList.toggle("gone", gone);
+    var subH = '<span' + (dev.fail ? ' class="vm-alert"' : "") + '>' + esc(dev.fail ? t("dv_failed") : sub) + '</span>';
+    if (dev.sub !== subH || !this._$("sheetSub").firstChild) { dev.sub = subH; this._$("sheetSub").innerHTML = subH; }
+    [top, h].forEach(function (x, i) { if (dev.html[i] !== x) { dev.html[i] = x; dev.el.children[i].innerHTML = x; } });
+    if (dev.kind === "fan") {
+      var bl = dev.el.querySelector(".bl"), dur = (2.6 - 2.1 * v.speed / v.n).toFixed(2) + "s", dir = v.rev ? "normal" : "reverse";
+      if (bl.style.animationDuration !== dur) bl.style.animationDuration = dur;
+      if (bl.style.animationDirection !== dir) bl.style.animationDirection = dir;
+    }
+  }
+  _wireDev(dev) {
+    var self = this, el = dev.el, drag = null;
+    el.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-act]");
+      if (!b || b.disabled || self._dev !== dev || el.classList.contains("gone")) return;
+      self._devAct(b.getAttribute("data-act"), b.getAttribute("data-val"));
+    });
+    // bars: follow the finger, send once on release; a vertical scroll cancels
+    var at = function (e) { return Math.max(0, Math.min(1, (e.clientX - drag.r.left) / (drag.r.width || 1))); };
+    var move = function (e) {
+      var v = self._devInfo(), x = at(e), k = drag.key;
+      drag.v = k === "speed" ? Math.max(1, Math.ceil(x * drag.n)) : k === "kelvin" ? Math.round((v.min + x * (v.max - v.min)) / 50) * 50 : k === "bright" ? Math.max(1, Math.round(x * 100)) : Math.round(x * 100);
+      if (k === "speed" && dev.kind === "ac") { self._devHold("fan", v.levels[drag.v - 1]); return; }
+      if (k !== "vol") dev.want.on = { v: true, hold: true };
+      if (k === "speed") dev.want.preset = { v: "", hold: true };
+      self._devHold(k, drag.v);
+    };
+    var clear = function () { ["speed", "fan", "bright", "kelvin", "vol", "on", "preset"].forEach(function (k) { if (dev.want[k] && dev.want[k].hold) delete dev.want[k]; }); };
+    el.addEventListener("pointerdown", function (e) {
+      var b = e.target.closest("[data-bar]");
+      if (!b || drag || e.button > 0 || self._dev !== dev || el.classList.contains("gone") || b.closest(".dv-off")) return;
+      drag = { id: e.pointerId, r: b.getBoundingClientRect(), key: b.getAttribute("data-bar"), n: b.children.length };
+      try { el.setPointerCapture(e.pointerId); } catch (x) { /* synthetic event */ }
+      move(e);
+    });
+    el.addEventListener("pointermove", function (e) { if (drag && e.pointerId === drag.id && self._dev === dev) move(e); });
+    var end = function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var q = drag;
+      drag = null;
+      clear();
+      if (self._dev !== dev) return;
+      if (e.type === "pointercancel") self._fillDevSheet(); else self._devAct(q.key, q.v);
+    };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  }
+  _devAct(act, val) {
+    var dev = this._dev, v = this._devInfo(), a = v.a, k = dev.kind, self = this, call = this._devCall.bind(this);
+    if (act === "power") {
+      if (k === "ac") call(v.on ? { mode: "off", on: false } : { on: true }, "climate", v.on ? "turn_off" : "turn_on");
+      else call({ on: !v.on }, dev.id.split(".")[0], v.on ? "turn_off" : "turn_on");
+    } else if (act === "mode") { if (v.mode !== val) call({ mode: val, on: true }, "climate", "set_hvac_mode", { hvac_mode: val }); }
+    else if (act === "temp") {
+      // several quick taps become one command
+      var st = a.target_temp_step || 1, n = Math.round((v.temp + val * st) / st) * st;
+      n = Math.max(a.min_temp == null ? 16 : a.min_temp, Math.min(a.max_temp == null ? 30 : a.max_temp, +n.toFixed(1)));
+      clearTimeout(dev.tempT);
+      this._devHold("temp", n);
+      dev.tempT = setTimeout(function () {
+        if (self._dev === dev) call({ temp: n }, "climate", "set_temperature", { temperature: n });
+        else self._svc("climate", "set_temperature", dev.id, { temperature: n });
+      }, 600);
+    } else if (act === "fanauto") { if (v.on) call({ fan: "auto" }, "climate", "set_fan_mode", { fan_mode: "auto" }); }
+    else if (act === "speed" && k === "ac") call({ fan: v.levels[val - 1] }, "climate", "set_fan_mode", { fan_mode: v.levels[val - 1] });
+    else if (act === "speed") {
+      // rounded down: HA rounds a percentage up to the next speed, so 17 % would already be speed 2 of 6
+      var pct = Math.min(100, Math.floor(val * v.step + 1e-6));
+      call({ speed: val, on: true, preset: a.preset_mode && v.presets.some(function (p) { return p[1] === a.preset_mode; }) ? "" : a.preset_mode || "" }, "fan", v.on ? "set_percentage" : "turn_on", { percentage: pct });
+    } else if (act === "preset") {
+      if (v.on && v.preset === val) this._devAct("speed", Math.max(1, v.speed));
+      else call({ preset: val, on: true }, "fan", v.on ? "set_preset_mode" : "turn_on", { preset_mode: val });
+    } else if (act === "rev") call({ rev: !v.rev }, "fan", "set_direction", { direction: v.rev ? "forward" : "reverse" });
+    else if (act === "bright") call({ bright: val, on: true }, "light", "turn_on", { brightness_pct: val }, 2);
+    else if (act === "kelvin") call({ kelvin: val, on: true }, "light", "turn_on", { color_temp_kelvin: val }, 60);
+    else if (act === "vol" && typeof val === "string") call({}, "media_player", "volume_" + val);
+    else if (act === "vol") call({ vol: val }, "media_player", "volume_set", { volume_level: val / 100 }, 1);
+    else if (act === "mute") call({ mute: !v.mute }, "media_player", "volume_mute", { is_volume_muted: !v.mute });
+    else if (act === "play") call({ playing: !v.playing }, "media_player", v.playing ? "media_pause" : "media_play");
+    else if (act === "prev" || act === "next") call({}, "media_player", act === "prev" ? "media_previous_track" : "media_next_track");
+    else if (act === "key") call({}, "webostv", "button", { button: val });
+    else if (act === "screen" && v.scr) call({ dark: !v.dark }, "switch", v.dark ? "turn_on" : "turn_off", { entity_id: v.scr });
   }
 
   // Curtain sheet ("⋯" on a curtain tile): every curtain of the area drawn as a window. Drag the fabric to set the
@@ -3257,7 +3535,7 @@ class FloorConsoleCard extends HTMLElement {
           row.querySelector(".lock-btn").addEventListener("click", doLock);
         } else row.querySelector(".dev-main").addEventListener("click", function () { self._toggle(devEntity); });
         // a lock never opens HA's more-info (its dialog carries an unlock control): own lock-only sheet instead
-        row.querySelector(".dev-more").addEventListener("click", function () { if (row.hasAttribute("data-lock")) self._openLockSheet(devEntity); else if (devEntity.indexOf("vacuum.") === 0) self._openVacuumSheet(devEntity); else self._moreInfo(devEntity); });
+        row.querySelector(".dev-more").addEventListener("click", function () { if (row.hasAttribute("data-lock")) self._openLockSheet(devEntity); else self._details(devEntity); });
         return;
       }
       var lightsAttr = row.getAttribute("data-group");
@@ -3311,7 +3589,7 @@ class FloorConsoleCard extends HTMLElement {
       });
       row.addEventListener("click", function (e) {
         if (e.target === sw || sw.contains(e.target)) return;
-        self._moreInfo(entity);
+        self._details(entity);
       });
     });
   }
@@ -3327,6 +3605,8 @@ class FloorConsoleCard extends HTMLElement {
     this._lockSheet = null;
     this._vacSheet = null;
     this._cwSheet = null;
+    this._dev = null;
+    this._listArgs = null;
     this._$("sheetMore").hidden = true;
     this._wxOpen = false;
     var $ = this._$;
@@ -3456,6 +3736,8 @@ class FloorConsoleCard extends HTMLElement {
     this._lockSheet = null;
     this._vacSheet = null;
     this._cwSheet = null;
+    this._dev = null;
+    this._listArgs = null;
     this._$("sheetMore").hidden = true;
     this._wxOpen = false;
   }
@@ -4249,6 +4531,7 @@ class FloorConsoleCard extends HTMLElement {
     if (this._lockSheet) this._fillLockSheet();
     if (this._vacSheet) this._fillVacSheet();
     if (this._cwSheet) this._fillCurtainSheet();
+    if (this._dev) this._fillDevSheet();
     var openRows = this._root.querySelectorAll(".sheet-body .row, .sheet-body .master-toggle, .sheet-body .dev-tile, .sheet-body .curtain-tile");
     openRows.forEach(function (row) {
       var curtainIds = row.getAttribute("data-entities");
@@ -4651,6 +4934,20 @@ class FloorConsoleCard extends HTMLElement {
 '.vm-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}.vm{min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 4px 13px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg-dim);font:inherit;cursor:pointer}.vm svg{height:26px;stroke:currentColor}.vm b{font-size:.86rem;font-weight:600;color:var(--fg)}' +
 '.vm.on{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:var(--accent);color:var(--accent-strong)}.vm.on b{color:var(--accent-strong);font-weight:700}.vm.pend{border-style:dashed}.vm:disabled{opacity:.45;cursor:default}.vm:not(:disabled):active{transform:scale(.97)}' +
 '.vm-note{margin:8px 0 0;text-align:center;font-size:.74rem;color:var(--fg-dim)}.vm-alert{color:var(--alert)}.vm-acts{display:flex;gap:8px;margin-top:14px}.vm-acts button{padding:13px;border-radius:999px;font:inherit;font-size:.92rem;font-weight:700;cursor:pointer}.vm-go{flex:2;border:1px solid var(--accent);background:var(--accent);color:var(--surface)}.vm-dock{flex:1;border:1px solid var(--line);background:none;color:var(--fg)}.vm-acts button:disabled{opacity:.4;cursor:default}.sheet-more{font-size:1.05rem}' +
+'.dv.gone{opacity:.45;pointer-events:none}.dv button{touch-action:manipulation}.dv .dim{opacity:.4}.dv-off{opacity:.4;pointer-events:none}.dv-row{margin-top:14px}.vm-go.off{background:none;color:var(--accent-strong)}' +
+'.dv-temp{display:flex;align-items:center;justify-content:center;gap:26px;margin:14px 0 18px}.dv-temp button{width:54px;height:54px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:1.7rem;font-weight:300;line-height:1;cursor:pointer}.dv-temp button:active{transform:scale(.94)}' +
+'.dv-temp div{min-width:140px;text-align:center;font-variant-numeric:tabular-nums;color:var(--fg);font-size:3.5rem;font-weight:300;line-height:1;letter-spacing:-.03em}.dv-temp sup{font-size:1.4rem;vertical-align:top;position:relative;top:.3em;letter-spacing:0}' +
+'.dv-h{display:flex;justify-content:space-between;align-items:baseline;margin:16px 2px 7px;font-size:.86rem}.dv-h b{font-weight:600;color:var(--fg)}.dv-h span{font-size:.76rem;color:var(--fg-dim);font-variant-numeric:tabular-nums}.dv-st{display:flex;gap:8px}' +
+'.dv-auto{flex:none;width:70px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:.84rem;font-weight:600;cursor:pointer}.dv-auto.on{background:color-mix(in srgb,var(--accent) 20%,transparent);border-color:var(--accent);color:var(--accent-strong)}' +
+'.dv-steps{flex:1;height:54px;display:flex;align-items:flex-end;gap:5px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}.dv-steps i{flex:1;border-radius:4px;background:color-mix(in srgb,var(--fg) 13%,transparent)}.dv-steps i.on{background:var(--accent)}' +
+'.dv [data-bar]{cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}.dv-bar{position:relative;height:66px;border-radius:14px;border:1px solid var(--line);overflow:hidden;background:color-mix(in srgb,var(--fg) 9%,transparent)}.dv-bar.s{height:46px}.dv-bar .fi{position:absolute;inset:0 auto 0 0}' +
+'.dv-bar .kn{position:absolute;top:50%;width:5px;height:28px;margin:-14px 0 0 -11px;border-radius:3px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}.dv-bar.ct{background:linear-gradient(90deg,#ffb35c,#ffe3bd 45%,#f6f7ff 70%,#cfe0ff) border-box}.dv-bar.ct .kn{margin-left:-3px;outline:1px solid rgba(0,0,0,.18)}' +
+'.dv-fan{display:flex;justify-content:center;margin:6px 0 2px}.dv-fan button{border:none;background:none;padding:0;cursor:pointer;color:var(--accent)}.dv-fan svg{width:132px;height:132px;display:block}.dv-fan .bl{transform-origin:60px 60px;animation:dvSpin 1s linear infinite}.dv-fan .off .bl{animation:none;opacity:.4}@keyframes dvSpin{to{transform:rotate(360deg)}}.app.lite .dv-fan .bl{animation:none}@media (prefers-reduced-motion:reduce){.dv-fan .bl{animation:none}}' +
+'.dv-np{text-align:center;margin:12px 0 2px;min-width:0}.dv-np b{display:block;font-size:1.08rem;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dv-np span{display:block;min-height:1.2em;font-size:.8rem;color:var(--fg-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+'.dv-tr{display:flex;justify-content:center;align-items:center;gap:26px;margin:14px 0 4px}.dv-tr button{width:50px;height:50px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}.dv-tr svg{width:22px;height:22px;fill:currentColor}.dv-tr .pl{width:66px;height:66px;background:var(--accent);border-color:var(--accent);color:var(--surface)}.dv-tr .pl svg{width:28px;height:28px}' +
+'.dv-rc{display:flex;align-items:center;justify-content:space-between;margin:12px 8px 14px}.dv-rc svg{stroke:currentColor;width:24px;height:24px}.dv-rc button{color:var(--fg);cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}.dv-rc button:active,.dv-vol button:active{opacity:.55}.dv-rc .sd{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.74rem;color:var(--fg-dim)}.dv-rc .rb{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--surface)}.dv-rc .rb svg{width:21px;height:21px}' +
+'.dv-rc .pad{position:relative;width:172px;height:172px;border-radius:50%;border:1px solid var(--line);background:var(--surface)}.pad button{position:absolute;border:none;background:none}.pad .u,.pad .d{left:46px;width:80px;height:50px}.pad .l,.pad .r{top:46px;height:80px;width:50px}.pad .u{top:0}.pad .d{bottom:0}.pad .l{left:0}.pad .r{right:0}.dv-rc .pad .ok{left:50px;top:50px;width:70px;height:70px;border-radius:50%;background:color-mix(in srgb,var(--accent) 20%,transparent);border:1px solid var(--accent);color:var(--accent-strong);font:inherit;font-weight:700}' +
+'.dv-vol{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:.86rem;color:var(--fg-dim)}.dv-vol b{color:var(--fg);font-size:1rem;margin-left:4px;font-variant-numeric:tabular-nums}.dv-vol button{width:84px;height:48px;border:none;background:none;color:var(--fg);font:inherit;font-size:1.5rem;font-weight:300;cursor:pointer}.dv-tvoff{margin:26px 0 30px}' +
 '.row ha-switch{flex:none}' +
 '.row.gate{cursor:pointer}' +
 '.cgroup{grid-column:1/-1}' +
@@ -4758,8 +5055,8 @@ class FloorConsoleCard extends HTMLElement {
 '<g id="i-balcony" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16"/><path d="M4 9v10M20 9v10"/><path d="M7 12v7M10.3 12v7M13.7 12v7M17 12v7"/></g>' +
 '<g id="i-bulb" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.2 11.1c.4.3.7.8.7 1.3V16h5v-.6c0-.5.3-1 .7-1.3A6 6 0 0 0 12 3z"/></g>' +
 '<g id="i-curtain" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5h20"/><path fill="currentColor" stroke="none" d="M3 4h5c0 5-1 9-2.2 11.5l.6 5H3z"/><path fill="currentColor" stroke="none" d="M21 4h-5c0 5 1 9 2.2 11.5l-.6 5H21z"/></g>' +
-'<g id="i-balcony-door" fill="currentColor" stroke="none"><path d="M4 1h16v2H4z"/><path d="M4 3l5 1.6v6.900H4zM20 3l-5 1.6v6.900h5z"/><path opacity=".5" d="M4.300 13.700H9v7.100H4.300zM15 13.700h4.700v7.100H15z"/><path opacity=".18" d="M9 13.700h6v7.100H9z"/><path d="M1.5 11.5h21v2.200h-21zM1.5 20.800h21V23h-21z"/><path d="M1.5 13h1.800v8.5H1.5zM20.700 13h1.800v8.5h-1.800z"/></g>' +
-'<g id="i-balcony-plant" fill="currentColor" stroke="none"><path d="M11 11.5V8.300C7.5 8.300 5.5 6 5.5 2.700 9 2.700 11 4.200 12 6.200 13 3.700 15 1.700 18.5 1.700c0 4-2 6.5-5.5 6.5v3.300z"/><path d="M1.5 11.5h21v2.200h-21zM1.5 20.800h21V23h-21z"/><path d="M1.5 13h1.800v8.5H1.5zM20.700 13h1.800v8.5h-1.800z"/><path d="M8.5 15.200h2L7 19.300H5zM12.700 15.200h2L11.200 19.300h-2z"/></g>' +
+'<g id="i-balcony-door" fill="currentColor" stroke="none"><path d="M4 1h16v2H4z"/><path d="M4 3l5 1.6v6.9H4zM20 3l-5 1.6v6.9h5z"/><path opacity=".5" d="M4.3 13.7H9v7.1H4.3zM15 13.7h4.7v7.1H15z"/><path opacity=".18" d="M9 13.7h6v7.1H9z"/><path d="M1.5 11.5h21v2.2h-21zM1.5 20.8h21V23h-21z"/><path d="M1.5 13h1.8v8.5H1.5zM20.7 13h1.8v8.5h-1.8z"/></g>' +
+'<g id="i-balcony-plant" fill="currentColor" stroke="none"><path d="M11 11.5V8.3C7.5 8.3 5.5 6 5.5 2.7 9 2.7 11 4.2 12 6.2 13 3.7 15 1.7 18.5 1.7c0 4-2 6.5-5.5 6.5v3.3z"/><path d="M1.5 11.5h21v2.2h-21zM1.5 20.8h21V23h-21z"/><path d="M1.5 13h1.8v8.5H1.5zM20.7 13h1.8v8.5h-1.8z"/><path d="M8.5 15.2h2L7 19.3H5zM12.7 15.2h2L11.2 19.3h-2z"/></g>' +
 '<g id="i-ac" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path transform="rotate(0 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(60 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(120 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(180 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(240 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/><path transform="rotate(300 12 12)" d="M12 12V2M10 4.2L12 6.2l2-2"/></g>' +
 '<g id="i-gate" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V7l9-4 9 4v14"/><path d="M3 21h18"/><path d="M9 21v-7h6v7"/></g>' +
 '<g id="i-shield" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></g>' +
@@ -4781,7 +5078,7 @@ class FloorConsoleCard extends HTMLElement {
 '<g id="i-moon" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></g>' +
 '<g id="i-cctv" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="14" height="10" rx="2"/><circle cx="9" cy="12" r="2.6"/><path d="M16 10.5l5-2.5v9l-5-2.5"/></g>' +
 '<g id="i-washer" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16"/><circle cx="12" cy="14" r="4"/><path d="M9.6 14.6c.8-.9 1.7-.9 2.4 0s1.6.9 2.4 0"/><circle cx="7" cy="5.5" r=".6" fill="currentColor" stroke="none"/></g>' +
-'<g id="i-dryer" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16"/><circle cx="12" cy="14" r="4"/><path d="M12 11.5c-1 1-1 2 0 3s1 1.600 0 2.500"/><circle cx="7" cy="5.5" r=".6" fill="currentColor" stroke="none"/></g>' +
+'<g id="i-dryer" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16"/><circle cx="12" cy="14" r="4"/><path d="M12 11.5c-1 1-1 2 0 3s1 1.6 0 2.5"/><circle cx="7" cy="5.5" r=".6" fill="currentColor" stroke="none"/></g>' +
 '<g id="i-away" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/><path d="M18 3l3 3m0-3l-3 3"/></g>' +
 '</defs></svg>' +
 '</div>';
